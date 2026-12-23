@@ -1,12 +1,12 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --paper: #faf9f6;
   --ink: #292b28;
   --accent: #365f50;
   --muted: #626760;
   --line: #dedfd8;
-  --reading: "Songti SC", "Noto Serif CJK SC", SimSun, serif;
-  --controls: system-ui, sans-serif;
+  --reading: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif;
+  --controls: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", system-ui, sans-serif;
   --title: 32px;
   --body: 18px;
   --small: 14px;
@@ -17,9 +17,10 @@
   --margin: 48px;
   --space: 16px;
   --duration: 150ms;
+  --tint: color-mix(in srgb, var(--accent) 9%, var(--paper));
 }
 
-@media (max-width: 600px) {
+@media (width < 640px) {
   :root {
     --margin: 20px;
     --title: 26px;
@@ -27,19 +28,23 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #20221f;
-    --ink: #f1f0eb;
-    --accent: #abceb9;
-    --muted: #b9bdb4;
-    --line: #41463e;
-  }
+  :root:not([data-theme]) { color-scheme: dark; }
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+
+:root {
+  --paper: light-dark(#faf9f6, #20221f);
+  --ink: light-dark(#292b28, #f1f0eb);
+  --accent: light-dark(#365f50, #abceb9);
+  --muted: light-dark(#626760, #b9bdb4);
+  --line: light-dark(#dedfd8, #41463e);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root { --duration: 0ms; }
 }
 
+* { box-sizing: border-box; }
 body {
   margin: 0;
   color: var(--ink);
@@ -47,7 +52,30 @@ body {
   font: var(--body) / var(--leading) var(--reading);
 }
 
+button, input, textarea {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 5px;
+  padding: 0 8px;
+  cursor: pointer;
+  transition: background-color var(--duration);
+}
+button:disabled { cursor: default; }
+button:enabled:hover, button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tint);
+}
 :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
+::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }

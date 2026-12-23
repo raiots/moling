@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core'
+import { sha256Hex } from './sha256'
 
 // 仅序列化正文和格式。转义两个分隔符以匹配 Go 的 JSON 编码，段落 ID 另行匹配。
 export function canonicalParagraph(node: JSONContent): string {
@@ -19,4 +20,8 @@ export async function paragraphDigest(node: JSONContent): Promise<string> {
   const bytes = new TextEncoder().encode(canonicalParagraph(node))
   const hash = await crypto.subtle.digest('SHA-256', bytes)
   return 'sha256:' + Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('')
+}
+
+export function paragraphDigestSync(node: JSONContent): string {
+  return 'sha256:' + sha256Hex(canonicalParagraph(node))
 }

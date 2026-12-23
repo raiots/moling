@@ -4,6 +4,7 @@ const baseURL = 'http://127.0.0.1:18173'
 
 export default defineConfig({
   testDir: './tests/e2e',
+  workers: 1,
   use: { baseURL, browserName: 'chromium' },
   webServer: {
     command: 'KB_ADDR=127.0.0.1:18173 ./bin/kb',

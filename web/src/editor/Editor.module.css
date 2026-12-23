@@ -1,0 +1,76 @@
+.title {
+  display: block;
+  padding: 0;
+  margin: 0 0 28px;
+  width: 100%;
+  overflow: hidden;
+  resize: none;
+  font: var(--weight) var(--title) / 1.5 var(--reading);
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+.title::placeholder { color: var(--muted); opacity: 1; }
+
+.body {
+  position: relative;
+  min-height: 55vh;
+  caret-color: var(--accent);
+  scroll-margin-top: 84px;
+}
+.body:focus-visible, .title:focus-visible {
+  outline: none;
+}
+.title:focus-visible { box-shadow: -10px 0 var(--paper), -12px 0 var(--accent); }
+.body:focus-visible::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 0.2em;
+  height: 1.45em;
+  width: 2px;
+  background: var(--accent);
+}
+.body :is(p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre) {
+  margin: 0 0 var(--paragraph);
+  scroll-margin-top: 84px;
+}
+.body :is(h1,h2,h3,h4,h5,h6) {
+  line-height: 1.5;
+  font-weight: var(--weight);
+  margin-top: 1.4em;
+}
+.body > :first-child { margin-top: 0; }
+.body h1 { font-size: 1.55em; }
+.body h2 { font-size: 1.35em; }
+.body h3 { font-size: 1.16em; }
+.body blockquote {
+  border-left: 2px solid var(--accent);
+  color: var(--muted);
+  padding-left: 1em;
+}
+.body :is(ul,ol) { padding-left: 1.6em; }
+.body li p { margin-bottom: 0.25em; }
+.body a { color: var(--accent); text-underline-offset: 0.2em; }
+.body hr { margin: 2em 0; border: none; border-top: 1px solid var(--line); }
+.body code { font-size: 0.88em; background: var(--tint); padding: 0.15em 0.25em; }
+.body pre { background: var(--tint); padding: 1em; white-space: pre-wrap; }
+.body pre code { background: none; padding: 0; }
+
+.toolbar {
+  position: fixed;
+  z-index: 3;
+  display: flex;
+  max-width: calc(100vw - 12px);
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--small) / 1.4 var(--controls);
+  padding: 4px;
+}
+.toolbar button { padding: 0 6px; }
+.toolbar b, .toolbar i { font: bold 18px Georgia, serif; }
+.toolbar i { font-style: italic; }
+.toolbar form { display: flex; gap: 6px; }
+.toolbar input { width: min(52vw, 210px); padding: 4px; font-size: 16px; }
+.toolbar button:disabled { color: var(--muted); }

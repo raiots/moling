@@ -5,6 +5,18 @@ const api = 'http://127.0.0.1:8080'
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'prosemirror', test: /node_modules\/prosemirror-/ },
+            { name: 'tiptap', test: /node_modules\/@tiptap\// },
+          ],
+        },
+      },
+    },
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,

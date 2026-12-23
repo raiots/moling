@@ -1,34 +1,68 @@
-import { useEffect, useState } from 'react'
-import { loadDocuments, type Summary } from '../data/client'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { loadDocuments, readDocument, type Summary } from '../data/client'
+import { WritingSession } from '../data/session'
+import { ManuscriptEditor } from '../editor/ManuscriptEditor'
+import { Navigation } from './Navigation'
+import { download } from './download'
 import styles from './App.module.css'
 
 export function App() {
-  const [docs, setDocs] = useState<Summary[]>()
+  const [loaded, setLoaded] = useState<{ session: WritingSession; docs: Summary[] }>()
   const [error, setError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
-    loadDocuments(controller.signal).then(setDocs).catch((reason: Error) => {
-      if (!controller.signal.aborted) setError(reason.message)
-    })
+    const id = localStorage.getItem('document') === 'sample' ? 'sample' : 'draft'
+    Promise.all([loadDocuments(controller.signal), readDocument(id, controller.signal)])
+      .then(([docs, doc]) => {
+        if (!controller.signal.aborted) setLoaded({ docs, session: new WritingSession(doc) })
+      }).catch((reason: Error) => {
+        if (!controller.signal.aborted) setError(reason.message)
+      })
     return () => controller.abort()
   }, [])
 
-  return (
+  if (loaded) return <WritingPage {...loaded} />
+  return <main className={styles.sheet}>{error
+    ? <p role="alert">{error}。<button onClick={() => location.reload()}>重新加载</button></p>
+    : <p role="status">正在读取…</p>}</main>
+}
+
+function WritingPage({ session, docs }: { session: WritingSession; docs: Summary[] }) {
+  const state = useSyncExternalStore(session.subscribe, session.get)
+  const { draft, status, source, error } = state
+
+  useEffect(() => {
+    function beforeUnload(event: BeforeUnloadEvent) {
+      if (session.get().status !== '已保存') event.preventDefault()
+    }
+    function shortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.code === 'KeyS') {
+        event.preventDefault()
+        if (!event.isComposing) void session.save()
+      }
+    }
+    window.addEventListener('beforeunload', beforeUnload)
+    window.addEventListener('keydown', shortcut)
+    return () => {
+      window.removeEventListener('beforeunload', beforeUnload)
+      window.removeEventListener('keydown', shortcut)
+    }
+  }, [session])
+
+  return <>
+    <Navigation docs={docs} session={session} state={state} />
+    {(status === '版本冲突' || error) && <div role="alert" className={styles.notice}>
+      {error}
+      {status === '版本冲突' && <>
+        <span>其他页面已保存新版本。当前保留本地稿。</span>
+        <button onClick={() => download(draft)}>导出本地稿 (.md)</button>
+        <button onClick={() => session.save(true)}>以本地稿强制保存</button>
+        <button onClick={() => session.open(source.docId, true)}>加载服务端最新</button>
+      </>}
+    </div>}
     <main className={styles.sheet}>
-      <header className={styles.header}>
-        <h1>随笔</h1>
-        <small role="status">{error ? '连接异常' : docs ? '本地演示 · 连接正常' : '连接中…'}</small>
-      </header>
-      {error && <p role="alert">{error}。请检查本地服务并刷新页面。</p>}
-      <ul aria-label="文稿">
-        {docs?.map(doc => (
-          <li key={doc.docId}>
-            <span>{doc.title || '未命名稿'}</span>
-            <small>{doc.hasPolish ? '固定润色样例' : '人工稿'}</small>
-          </li>
-        ))}
-      </ul>
+      <ManuscriptEditor session={session} state={state} />
     </main>
-  )
+  </>
 }

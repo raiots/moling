@@ -3,7 +3,7 @@ import { getSchema } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import UniqueID from '@tiptap/extension-unique-id'
 import sample from '../../../fixtures/sample.json'
-import { canonicalParagraph, paragraphDigest } from './digest'
+import { canonicalParagraph, paragraphDigest, paragraphDigestSync } from './digest'
 
 test('样例能由 StarterKit 与 UniqueID 恢复，重复原文独立关联', async () => {
   const schema = getSchema([StarterKit, UniqueID.configure({ types: ['paragraph'] })])
@@ -21,6 +21,7 @@ test('样例能由 StarterKit 与 UniqueID 恢复，重复原文独立关联', a
     const paragraph = paragraphs.find(p => p.attrs.id === source.id)!
     expect(paragraph.content[0]!.text).toBe(source.snapshotText)
     expect(await paragraphDigest(paragraph)).toBe(source.digest)
+    expect(paragraphDigestSync(paragraph)).toBe(source.digest)
   }
 })
 
@@ -49,4 +50,14 @@ test('链接、硬换行和特殊字符与 Go 摘要一致', async () => {
     ],
   })
   expect(digest).toBe('sha256:6f67b45bcf4b9f6bb148ac24926cf860aa28af48e7ad0d5aa69e69392a73cdb3')
+})
+
+test('同步摘要与 Web Crypto 的 UTF-8 结果一致', async () => {
+  for (const text of ['A', '　 <载荷>&\u2028\u2029', 'e\u0301', '✈️'.repeat(1000)]) {
+    const paragraph = { type: 'paragraph', content: [
+      { type: 'text', text, marks: [{ type: 'bold' }, { type: 'link', attrs: { href: '/a?b=1&c=2' } }] },
+      { type: 'hardBreak' },
+    ] }
+    expect(paragraphDigestSync(paragraph)).toBe(await paragraphDigest(paragraph))
+  }
 })
