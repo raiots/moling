@@ -1,6 +1,6 @@
 import type { DocId, Snapshot } from '../domain/document'
-import { dropPosition, type DropZone } from '../domain/tree'
-import { approveDocument, archiveDocument, createDocument, loadLibrary, moveDocument, readDocument } from './client'
+import { directoryPages, dropPosition, type DropZone } from '../domain/tree'
+import { approveDocument, archiveDocument, createDocument, deleteDocument, loadLibrary, moveDocument, readDocument } from './client'
 
 export type Library = Awaited<ReturnType<typeof loadLibrary>>
 export type DirectoryAction =
@@ -8,6 +8,7 @@ export type DirectoryAction =
   | { type: 'move'; id: DocId; target: DocId | null; zone: DropZone }
   | { type: 'approve'; id: DocId; parentId?: DocId | null }
   | { type: 'archive'; id: DocId }
+  | { type: 'delete'; id: DocId; version: string }
 
 export function refresh() {
   return loadLibrary(AbortSignal.timeout(15000))
@@ -20,15 +21,30 @@ async function submit(action: DirectoryAction, { docs, treeVersion }: Library, a
     if (!to) throw new Error('目标位置无效，请检查层级')
     return moveDocument(action.id, treeVersion, to.parentId, to.index)
   }
+  if (action.type === 'delete') return deleteDocument(action.id, action.version)
   const doc = action.id === active.docId ? active : docs.find(d => d.docId === action.id)
-  if (!doc) throw new Error('未找到待确认提案')
+  if (!doc) throw new Error('未找到页面')
   const etag = '"' + doc.revision + '"'
   return action.type === 'archive'
-    ? archiveDocument(action.id, etag)
+    ? archiveDocument(action.id, doc.reviewStatus === 'pending' ? etag : treeVersion)
     : approveDocument(action.id, etag, action.parentId)
 }
 
 type Result = { library: Library; source?: Snapshot; notice?: string; open?: DocId }
+
+async function replacement(library: Library, before: Library, active: Snapshot, previous: DocId): Promise<Result> {
+  const pages = directoryPages(library.docs)
+  if (!pages.length) {
+    const blank = await createDocument({ kind: 'doc' })
+    return { library: await refresh(), open: blank.docId }
+  }
+  const order = directoryPages(before.docs)
+  const index = order.findIndex(page => page.docId === active.docId)
+  const next = active.reviewStatus === 'pending'
+    ? pages.find(page => page.docId === previous)
+    : order.slice(index + 1).find(page => pages.some(p => p.docId === page.docId))
+  return { library, open: (next ?? pages[pages.length - 1]!).docId }
+}
 
 export async function mutate(action: DirectoryAction, before: Library, active: Snapshot, previous: DocId): Promise<Result> {
   const result = await submit(action, before, active)
@@ -37,18 +53,20 @@ export async function mutate(action: DirectoryAction, before: Library, active: S
   if (result.conflict !== undefined) {
     const notice = '目录已在其他页面更新，已刷新最新结构'
     if (active.reviewStatus !== 'pending') return { library, notice }
-    if (!current) return { library, notice, open: previous }
+    if (!current) return { ...await replacement(library, before, active, previous), notice }
     if (current.revision !== active.revision) return { library, notice, source: await readDocument(active.docId) }
     return { library, notice }
   }
   const saved = result.saved
-  if (action.type === 'create') return { library, open: saved.docId }
-  if (action.type === 'archive') return { library, open: previous }
-  if (action.type === 'approve' && saved.docId === active.docId) return { library, source: saved }
+  if (action.type === 'create' && saved) return { library, open: saved.docId }
+  if (!current && (action.type === 'archive' || action.type === 'delete')) {
+    return replacement(library, before, active, previous)
+  }
+  if (action.type === 'approve' && saved?.docId === active.docId) return { library, source: saved }
 
   // 同级重排也会递增版本。只接纳目录变更，避免覆盖其他窗口的正文或标签。
-  if (action.type === 'move' && current && current.revision !== active.revision) {
-    const next = saved.docId === active.docId ? saved : await readDocument(active.docId)
+  if (action.type !== 'approve' && current && current.revision !== active.revision) {
+    const next = saved?.docId === active.docId ? saved : await readDocument(active.docId)
     if (next.title === active.title && JSON.stringify(next.humanDoc) === JSON.stringify(active.humanDoc)
       && JSON.stringify(next.tags) === JSON.stringify(active.tags)
       && JSON.stringify(next.citations) === JSON.stringify(active.citations)) return { library, source: next }

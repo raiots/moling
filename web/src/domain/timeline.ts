@@ -30,9 +30,13 @@ export function collectTags(docs: Summary[], kind: TimelineFilter['kind']) {
   return [...new Set(tags)].sort((a, b) => a.localeCompare(b, 'zh-CN'))
 }
 
+export function inlineTags(text: string) {
+  return text.matchAll(/#([\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*)/gu)
+}
+
 export function extractInlineTags(text: string, manual: string[] = []) {
   const tags = new Set(manual)
-  for (const match of text.matchAll(/#([\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*)/gu)) tags.add(match[1]!)
+  for (const match of inlineTags(text)) tags.add(match[1]!)
   return [...tags]
 }
 

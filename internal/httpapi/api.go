@@ -25,6 +25,7 @@ func New(s *store.Store, dist string) http.Handler {
 	mux.HandleFunc("POST /api/docs/{id}/move", a.action)
 	mux.HandleFunc("POST /api/docs/{id}/approve", a.action)
 	mux.HandleFunc("POST /api/docs/{id}/archive", a.action)
+	mux.HandleFunc("DELETE /api/docs/{id}", a.action)
 	mux.HandleFunc("PUT /api/docs/{id}/human", a.update)
 	mux.HandleFunc("GET /", static(dist))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

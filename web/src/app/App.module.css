@@ -1,3 +1,19 @@
+.workspace {
+  display: grid;
+  grid-template-columns: 0 minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.column { min-width: 0; }
+@media (min-width: 1024px) {
+  .workspace {
+    --sidebar: 276px;
+    transition: grid-template-columns var(--duration) var(--ease-editorial);
+  }
+  .workspace[data-docked=true] { grid-template-columns: var(--sidebar) minmax(0, 1fr); }
+  .column { position: sticky; top: 0; height: 100dvh; overflow: clip; }
+  .column[inert] { visibility: hidden; transition: visibility 0s var(--duration); }
+}
+
 .sheet {
   max-width: var(--measure);
   width: calc(100% - 2 * var(--margin));
@@ -34,7 +50,16 @@
 }
 .header > button { flex-shrink: 0; color: var(--ink); }
 .header > button:disabled { color: var(--accent); }
-.path { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.path { display: flex; align-items: center; min-width: 0; white-space: pre; }
+.path button, .path [aria-current] {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.path button { padding-inline: 4px; }
+.path [aria-current] { padding-inline: 4px; }
+
 .more { font-size: 22px; }
 
 .notice {
@@ -58,6 +83,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+.menu.preferences { min-width: 188px; }
 .menu > div:not([role]) { padding: 6px 10px; font-size: 13px; }
 .menu [role^="menuitem"] {
   display: flex;

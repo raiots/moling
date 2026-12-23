@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { WritingSession } from '../data/session'
 import { AddCitation, CitationsBar } from './CitationsBar'
-import { resolveCitations } from '../domain/timeline'
+import { extractInlineTags, memoText, resolveCitations } from '../domain/timeline'
 import styles from './Metadata.module.css'
 
 type Props = { session: WritingSession; state: ReturnType<WritingSession['get']>; editable: boolean }
@@ -11,13 +11,15 @@ export function DocumentMetaBar({ session, state, editable }: Props) {
   const { tags, citations } = state.draft
   const { createdAt, authorship } = state.source
   const doc = state.source.kind === 'doc' && state.source.reviewStatus !== 'pending'
+  const inline = useMemo(() => state.source.kind === 'memo'
+    ? new Set(extractInlineTags(memoText(state.draft.humanDoc))) : undefined, [state.source.kind, state.draft.humanDoc])
   const memos = useMemo(() => doc && citations.length ? resolveCitations(state.library.docs, citations) : [],
     [citations, doc, state.library.docs])
   return <>
     <div className={styles.meta}>
       <time dateTime={createdAt}>{createdAt.slice(0, 10)}</time>
       {authorship !== 'human' && <span>{authorship === 'ai' ? 'AI 生成' : '人机协作'}</span>}
-      {tags.map(tag => editable
+      {tags.map(tag => editable && !inline?.has(tag)
         ? <button key={tag} className={styles.tag} aria-label={'移除标签 ' + tag}
             onClick={() => session.change({ tags: tags.filter(t => t !== tag) })}>#{tag}</button>
         : <span key={tag}>#{tag}</span>)}

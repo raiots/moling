@@ -157,3 +157,40 @@ func TestRejectIncompleteLogAndChooseParent(t *testing.T) {
 	}
 	treeTag(t, s)
 }
+
+func TestRecoverInterruptedDeletion(t *testing.T) {
+	s := library(t)
+	version := treeTag(t, s)
+	before := map[string][]byte{}
+	ids := []string{"sample", "wing-modes", "sensor-grid"}
+	for _, id := range ids {
+		before[id] = mustRead(t, s.path(id))
+	}
+	data, err := json.Marshal(undoBatch{Before: before, Removed: ids})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(s.journal(), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(s.deletedSeed("sample"), []byte("1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids[:2] {
+		if err = os.Remove(s.path(id)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next, err := New(s.data, s.fixtures)
+	if err != nil || treeTag(t, next) != version {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(s.deletedSeed("sample")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
+		if !bytes.Equal(mustRead(t, next.path(id)), before[id]) {
+			t.Fatal(id)
+		}
+	}
+}

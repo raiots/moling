@@ -73,8 +73,9 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
       field.style.height = field.scrollHeight + 'px'
     }
     resize()
-    window.addEventListener('resize', resize)
-    return () => window.removeEventListener('resize', resize)
+    const observer = new ResizeObserver(resize)
+    observer.observe(field.parentElement!)
+    return () => observer.disconnect()
   }, [state.draft.title, hidden, state.timeline, memo])
 
   return <>

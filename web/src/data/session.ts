@@ -1,4 +1,5 @@
-import type { DocId, Snapshot } from '../domain/document'
+import { directoryPages, type DocId, type Snapshot } from '../domain/document'
+import { extractInlineTags, memoText } from '../domain/timeline'
 import { mutate, refresh, type DirectoryAction, type Library } from './directory'
 import { initial, type Draft, type State } from './writingState'
 import { createDocument, readDocument, writeDocument } from './client'
@@ -31,6 +32,10 @@ export class WritingSession {
   change(fields: Partial<Draft>) {
     if (this.state.source.reviewStatus === 'pending') return
     const draft = { ...this.state.draft, ...fields }
+    if (fields.humanDoc && this.state.source.kind === 'memo') {
+      const oldTags = new Set(extractInlineTags(memoText(this.state.draft.humanDoc)))
+      draft.tags = extractInlineTags(memoText(fields.humanDoc), draft.tags.filter(tag => !oldTags.has(tag)))
+    }
     this.update({ draft, status: this.conflict ? '版本冲突' : '未保存更改' })
     this.schedule()
   }
@@ -92,7 +97,7 @@ export class WritingSession {
 
   async directory(action: DirectoryAction) {
     if (this.state.busy || this.state.composing) return
-    if (action.type === 'create') {
+    if (action.type === 'create' || action.type === 'archive' || action.type === 'delete') {
       await this.save()
       if (this.state.status !== '已保存') return
     }
@@ -123,7 +128,8 @@ export class WritingSession {
     if (source.kind === 'doc' && source.reviewStatus !== 'pending') return this.open(source.docId)
     const prior = sessionStorage.getItem('lastDoc')
     const last = library.docs.find(d => d.docId === prior && d.kind === 'doc' && d.reviewStatus !== 'pending')
-    return this.open(last?.docId ?? 'draft')
+    const id = last?.docId ?? directoryPages(library.docs)[0]?.docId
+    return id ? this.open(id) : this.directory({ type: 'create', parentId: null })
   }
 
   async showTimeline() {
@@ -178,7 +184,7 @@ export class WritingSession {
       if (request !== this.request || this.state.composing || this.saving || this.state.draft !== previous) return
       if (discard && !this.conflict) return
       if (next.reviewStatus === 'archived') {
-        this.notify('提案已在其他页面归档')
+        this.notify('文稿已在其他页面归档')
         return
       }
       this.conflict = undefined

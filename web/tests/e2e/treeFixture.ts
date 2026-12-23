@@ -13,7 +13,7 @@ export const test = base.extend({
       await expect.poll(async () => (await request.get('/healthz')).ok()).toBe(true)
       await page.setViewportSize({ width: 1440, height: 840 })
       await page.goto('/')
-      await page.getByRole('button', { name: '文稿目录' }).click()
+      await expect(page.getByRole('dialog', { name: '文稿目录' })).toBeVisible()
       await runTest(page)
     } finally {
       if (server.exitCode === null && server.signalCode === null) {
@@ -25,7 +25,7 @@ export const test = base.extend({
   },
 })
 
-export const tree = (page: Page) => page.getByRole('navigation', { name: '文稿' })
+export const tree = (page: Page) => page.getByRole('navigation', { name: '文稿', exact: true })
 export const row = (page: Page, id: string) => tree(page).locator('[data-page="' + id + '"]')
 export const path = (page: Page) => page.getByLabel('文稿路径')
 export const proposal = '正则化载荷反演的常见约束'

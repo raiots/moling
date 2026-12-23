@@ -87,7 +87,7 @@ func (s *Store) read(id string) (Document, error) {
 		}
 		return parseDocument(id, data)
 	}
-	if id != "draft" && id != "sample" {
+	if !autoSeed(id) {
 		return Document{}, ErrUnknown
 	}
 	return s.copySeed(id)
@@ -108,7 +108,7 @@ func (s *Store) Update(id, etag string, data []byte) (Document, error) {
 		return doc, ErrConflict
 	}
 	if doc.ReviewStatus == "pending" || doc.ReviewStatus == "archived" {
-		return Document{}, invalid("待确认或已归档的提案不可编辑")
+		return Document{}, invalid("待确认或已归档的页面不可编辑")
 	}
 	if doc.inTree() {
 		if _, err := s.storedCatalog(); err != nil {

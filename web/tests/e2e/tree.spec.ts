@@ -17,21 +17,20 @@ test('折叠并展开三级目录，编辑父页面并新建子页', async ({ pa
   await title(page).fill('新增测点')
   await save(page)
   await page.reload()
-  await expect(path(page)).toHaveText('随笔 / 机翼载荷反演笔记 / 振型截断与病态性 / 新增测点')
-  await page.keyboard.press('Control+Backslash')
+  await expect(path(page)).toHaveText('机翼载荷反演笔记 / 振型截断与病态性 / 新增测点')
   await expect(tree(page).getByText('新增测点')).toBeVisible()
   await tree(page).getByText('振型截断与病态性').click()
   await expect(body(page)).toContainText('补充说明')
 })
 
-test('跨级拖回根目录，保留当前稿与撤销，再用键盘菜单移动', async ({ page }) => {
+test('跨级拖回根目录，保留当前稿与撤销，再拖回三级', async ({ page }) => {
   const leaf = row(page, 'sensor-grid')
   await leaf.getByText('测点布设记录').click()
   await expect(body(page)).toBeFocused()
   const editor = await body(page).elementHandle()
   await page.keyboard.insertText('临时文字')
   await leaf.dragTo(page.getByText('移至根目录'))
-  await expect(path(page)).toHaveText('随笔 / 测点布设记录')
+  await expect(path(page)).toHaveText('测点布设记录')
   await expect(leaf).toHaveAttribute('data-depth', '1')
   expect(await editor!.evaluate(el => el.isConnected)).toBe(true)
   await expect(body(page)).toContainText('临时文字')
@@ -40,17 +39,11 @@ test('跨级拖回根目录，保留当前稿与撤销，再用键盘菜单移�
   await expect(body(page)).not.toContainText('临时文字')
   await save(page)
   await page.reload()
-  await expect(path(page)).toHaveText('随笔 / 测点布设记录')
-  await page.keyboard.press('Control+Backslash')
-  for (const target of ['振型截断与病态性', '根目录']) {
-    await leaf.hover()
-    await leaf.getByRole('button', { name: /页面菜单/ }).press('Enter')
-    await page.getByRole('menuitem', { name: /移动到/ }).press('ArrowRight')
-    await page.getByRole('menuitem', { name: target }).press('Enter')
-    await expect(leaf).toHaveAttribute('data-depth', target === '根目录' ? '1' : '3')
-  }
+  await expect(path(page)).toHaveText('测点布设记录')
+  await leaf.dragTo(row(page, 'wing-modes'))
+  await expect(leaf).toHaveAttribute('data-depth', '3')
   await page.reload()
-  await expect(path(page)).toHaveText('随笔 / 测点布设记录')
+  await expect(path(page)).toHaveText('机翼载荷反演笔记 / 振型截断与病态性 / 测点布设记录')
 })
 
 test('成环与超深不发送移动请求，合法移动保留子树，版本冲突刷新目录', async ({ page, request }) => {
@@ -66,7 +59,7 @@ test('成环与超深不发送移动请求，合法移动保留子树，版本�
   await child.dragTo(row(page, 'draft'))
   await expect(row(page, 'sensor-grid')).toHaveAttribute('data-depth', '3')
   await child.getByText('振型截断与病态性').click()
-  await expect(path(page)).toHaveText('随笔 / 空白稿 / 振型截断与病态性')
+  await expect(path(page)).toHaveText('空白稿 / 振型截断与病态性')
   const version = (await request.get('/api/docs')).headers().etag!
   const result = await request.post('/api/docs/sensor-grid/move', {
     headers: { 'If-Match': version }, data: { parentId: null, index: 0 },
@@ -87,7 +80,7 @@ test('待审提案隔离，一键确认后编辑升级为人机协作', async ({
   const ai = row(page, 'ai-inbox-1')
   await expect(ai).toHaveAttribute('data-depth', '2')
   await expect(ai.getByText('AI', { exact: true })).toBeVisible()
-  await expect(path(page)).toHaveText('随笔 / 机翼载荷反演笔记 / ' + proposal)
+  await expect(path(page)).toHaveText('机翼载荷反演笔记 / ' + proposal)
   await expect(page.getByText('AI 生成')).toBeVisible()
   await page.screenshot({ path: '../bin/07-tree/approved-1440.png', animations: 'disabled' })
   await body(page).click()
@@ -120,7 +113,7 @@ test('拖到上下边缘重排，保留相邻活动稿的版本、引用与正�
   const create = await request.post('/api/docs', { data: { kind: 'doc', title: '引用页', citations: ['memo-1'] } })
   const { docId } = await create.json()
   await page.reload()
-  await page.getByRole('button', { name: '文稿目录' }).click()
+  await expect(page.getByRole('dialog', { name: '文稿目录' })).toBeVisible()
   const cited = row(page, docId)
   await cited.getByText('引用页').click()
   await expect(page.getByText('引用了 1 条随记')).toBeVisible()
@@ -143,7 +136,7 @@ test('新建一级文稿后可直接输入，收起收件箱后滚动长目录',
     expect(result.ok()).toBe(true)
   }
   await page.getByRole('button', { name: '新建一级页面' }).click()
-  await expect(path(page)).toHaveText('随笔 / 未命名文稿')
+  await expect(path(page)).toHaveText('未命名文稿')
   await expect(body(page)).toBeFocused()
   await page.keyboard.insertText('一级文稿正文')
   await save(page)
@@ -160,19 +153,18 @@ test('新建一级文稿后可直接输入，收起收件箱后滚动长目录',
 
 test.describe('触屏目录', () => {
   test.use({ hasTouch: true })
-  test('窄屏抽屉可触控移动三级页面，菜单不被遮挡', async ({ page }) => {
+  test('窄屏抽屉可触控选择三级页面，菜单不被遮挡', async ({ page }) => {
     await page.keyboard.press('Escape')
     await page.setViewportSize({ width: 375, height: 840 })
     await page.getByRole('button', { name: '文稿目录' }).tap()
     const leaf = row(page, 'sensor-grid')
     await leaf.getByRole('button', { name: /页面菜单/ }).tap()
-    await page.getByRole('menuitem', { name: /移动到/ }).tap()
-    const root = page.getByRole('menuitem', { name: '根目录' })
+    const remove = page.getByRole('menuitem', { name: '删除页面' })
     await page.screenshot({ path: '../bin/07-tree/menu-375.png', animations: 'disabled' })
-    await expect(root).toBeInViewport({ ratio: 1 })
-    await root.tap()
-    await expect(leaf).toHaveAttribute('data-depth', '1')
+    await expect(remove).toBeInViewport({ ratio: 1 })
+    await remove.tap()
+    await page.getByRole('button', { name: '取消' }).tap()
     await leaf.getByRole('link').tap()
-    await expect(path(page)).toHaveText('随笔 / 测点布设记录')
+    await expect(title(page)).toHaveValue('测点布设记录')
   })
 })

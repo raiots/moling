@@ -1,51 +1,57 @@
 import { useState } from 'react'
+import * as Menu from '@radix-ui/react-dropdown-menu'
 import type { WritingSession } from '../data/session'
 import type { State } from '../data/writingState'
-import { collectTags, filterTimeline, memoFilter, resolveCitations, timestamp, type TimelineFilter } from '../domain/timeline'
+import { collectTags, filterTimeline, memoFilter, timestamp } from '../domain/timeline'
 import { docBreadcrumb, pageTitle } from '../domain/tree'
-import { MemoComposer, type MemoDraft } from './MemoComposer'
+import { MemoComposer } from './MemoComposer'
 import { MemoBody } from './MemoBody'
+import layout from '../app/App.module.css'
 import styles from './Timeline.module.css'
 
+type FilterProps<T extends string> = {
+  label: string
+  options: Record<T, string>
+  value: T
+  change: (value: T) => void
+}
+
+function Filter<T extends string>({ label, options, value, change }: FilterProps<T>) {
+  return <Menu.Root modal={false}>
+    <Menu.Trigger aria-label={label} className={styles.trigger}>{options[value]} <span aria-hidden>⌄</span></Menu.Trigger>
+    <Menu.Portal>
+      <Menu.Content className={layout.menu + ' ' + styles.options} align="start" sideOffset={6} collisionPadding={8}>
+        <Menu.RadioGroup value={value} onValueChange={key => change(key as T)}>
+          {(Object.keys(options) as T[]).map(key => <Menu.RadioItem key={key} value={key}>
+            {options[key]}<Menu.ItemIndicator aria-hidden>✓</Menu.ItemIndicator>
+          </Menu.RadioItem>)}
+        </Menu.RadioGroup>
+      </Menu.Content>
+    </Menu.Portal>
+  </Menu.Root>
+}
+
 export function TimelineView({ session, state }: { session: WritingSession; state: State }) {
-  const [draft, setDraft] = useState<MemoDraft>({ text: '', manual: [] })
+  const [draft, setDraft] = useState('')
   const [filter, setFilter] = useState(memoFilter)
-  const [selected, setSelected] = useState<string[]>([])
   const { library: { docs }, busy, timeline } = state
   if (!timeline) return null
-  const items = filterTimeline(docs, filter)
   const tags = collectTags(docs, filter.kind)
+  if (filter.tag && !tags.includes(filter.tag)) setFilter({ ...filter, tag: null })
+  const items = filterTimeline(docs, filter)
   function toggle(tag: string) {
     setFilter({ ...filter, tag: filter.tag === tag ? null : tag })
   }
-  function select(id: string) {
-    setSelected(selected.includes(id) ? selected.filter(i => i !== id) : [...selected, id])
-  }
-  async function write() {
-    const memos = resolveCitations(docs, selected)
-    const tags = [...new Set(memos.flatMap(m => m.tags))]
-    const ok = await session.publish({ kind: 'doc', parentId: null, title: '', citations: selected, tags })
-    if (ok) setSelected([])
-  }
   return <div className={styles.stream}>
-    <MemoComposer draft={draft} change={setDraft} session={session} busy={busy} published={() => {
+    <MemoComposer text={draft} change={setDraft} session={session} busy={busy} published={() => {
       setFilter(memoFilter)
       window.scrollTo(0, 0)
     }} />
     <div className={styles.filters}>
-      <select aria-label="类型筛选" value={filter.kind} onChange={e =>
-        setFilter({ ...filter, kind: e.target.value as TimelineFilter['kind'], tag: null })}>
-        <option value="memo">仅随记</option>
-        <option value="doc">仅文稿</option>
-        <option value="all">全部</option>
-      </select>
-      <select aria-label="来源筛选" value={filter.authorship} onChange={e =>
-        setFilter({ ...filter, authorship: e.target.value as TimelineFilter['authorship'] })}>
-        <option value="all">全部来源</option>
-        <option value="human">人类</option>
-        <option value="ai">AI</option>
-        <option value="mixed">人机协作</option>
-      </select>
+      <Filter label="类型筛选" value={filter.kind} options={{ memo: '仅随记', doc: '仅文稿', all: '全部' }}
+        change={kind => setFilter({ ...filter, kind, tag: null })} />
+      <Filter label="来源筛选" value={filter.authorship} options={{ all: '全部来源', human: '人类', ai: 'AI', mixed: '人机协作' }}
+        change={authorship => setFilter({ ...filter, authorship })} />
       <div role="group" aria-label="标签筛选" className={styles.tags}>
         {tags.map(tag => <button key={tag} aria-pressed={filter.tag === tag} onClick={() => toggle(tag)}>#{tag}</button>)}
       </div>
@@ -55,36 +61,31 @@ export function TimelineView({ session, state }: { session: WritingSession; stat
       const { docId, kind, createdAt, authorship } = doc
       const parents = kind === 'doc' ? docBreadcrumb(docs, docId) : []
       const open = () => session.open(docId)
-      return <article key={docId} className={styles.entry}>
+      return <article key={docId} className={styles.entry} tabIndex={kind === 'memo' ? 0 : undefined}
+        aria-keyshortcuts={kind === 'memo' ? 'Enter' : undefined}
+        onDoubleClick={event => {
+          if (kind === 'memo' && !(event.target as Element).closest('button')) void open()
+        }}
+        onKeyDown={event => {
+          if (kind === 'memo' && event.target === event.currentTarget && event.key === 'Enter') void open()
+        }}>
         <div className={styles.line}>
           <time dateTime={createdAt}>{timestamp(createdAt)}</time>
           {kind === 'doc' && <span>文稿</span>}
           {authorship !== 'human' && <span>{authorship === 'ai' ? 'AI' : '人机协作'}</span>}
-          {doc.tags.map(tag => <button key={tag} aria-pressed={filter.tag === tag} onClick={() => toggle(tag)}>#{tag}</button>)}
         </div>
-        {kind === 'memo' ? <>
-          <MemoBody key={doc.revision} memo={doc} />
-          <div className={styles.line}>
-            <label><input type="checkbox" checked={selected.includes(docId)} disabled={busy}
-              onChange={() => select(docId)} />选中引用</label>
-            <button disabled={busy} onClick={open}>编辑</button>
-          </div>
-        </> : <a className={styles.doc} aria-label={[...parents, pageTitle(doc)].join(' / ')}
-          href={'?doc=' + docId} onClick={e => {
-          if (e.ctrlKey || e.metaKey || e.shiftKey) return
-          e.preventDefault()
-          void open()
-        }}>
-          {parents.length > 0 && <small>{parents.join(' / ')}</small>}
-          <strong>{pageTitle(doc)}</strong>
-          {doc.excerpt && <span>{doc.excerpt}</span>}
-        </a>}
+        {kind === 'memo' ? <MemoBody key={doc.revision} memo={doc} active={filter.tag} toggle={toggle} />
+          : <a className={styles.doc} aria-label={[...parents, pageTitle(doc)].join(' / ')}
+            href={'?doc=' + docId} onClick={e => {
+              if (e.ctrlKey || e.metaKey || e.shiftKey) return
+              e.preventDefault()
+              void open()
+            }}>
+            {parents.length > 0 && <small>{parents.join(' / ')}</small>}
+            <strong>{pageTitle(doc)}</strong>
+            {doc.excerpt && <span>{doc.excerpt}</span>}
+          </a>}
       </article>
     })}
-    {selected.length > 0 && <div className={styles.selection}>
-      <span>已选 {selected.length} 条随记</span>
-      <button disabled={busy} className={styles.primary} onClick={write}>基于所选随记写文稿</button>
-      <button disabled={busy} onClick={() => setSelected([])}>取消选择</button>
-    </div>}
   </div>
 }

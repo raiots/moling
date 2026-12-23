@@ -11,11 +11,12 @@ test('从收件箱确认不切稿，收件箱自动隐藏', async ({ page }) => 
 
 test('提案可直接改选根目录', async ({ page }) => {
   await page.getByText(proposal, { exact: true }).click()
+  await expect(path(page)).toHaveText('AI 收件箱 / ' + proposal)
   await page.getByRole('button', { name: '改选位置' }).click()
   await expect(page.getByRole('menuitem', { name: /测点布设记录/ })).toHaveCount(0)
   await page.getByRole('menuitem', { name: '根目录' }).click()
   await expect(row(page, 'ai-inbox-1')).toHaveAttribute('data-depth', '1')
-  await expect(path(page)).toHaveText('随笔 / ' + proposal)
+  await expect(path(page)).toHaveText(proposal)
 })
 
 test('忽略提案返回上一篇，刷新后不再出现在目录或收件箱', async ({ page }) => {
@@ -26,7 +27,6 @@ test('忽略提案返回上一篇，刷新后不再出现在目录或收件箱',
   await expect(title(page)).toHaveValue('测点布设记录')
   await page.reload()
   await expect(title(page)).toHaveValue('测点布设记录')
-  await page.keyboard.press('Control+Backslash')
   await expect(page.getByText(/AI 收件箱/)).toHaveCount(0)
   await expect(tree(page).getByText(proposal)).toHaveCount(0)
 })
@@ -34,7 +34,10 @@ test('忽略提案返回上一篇，刷新后不再出现在目录或收件箱',
 test('桌面停靠与窄屏抽屉，深浅色目录与提案不超出视口', async ({ page }) => {
   for (const width of [1440, 768, 375]) {
     await page.setViewportSize({ width, height: 840 })
-    if (width !== 1440) await page.keyboard.press('Control+Backslash')
+    if (width < 1024) {
+      await expect(page.getByRole('button', { name: '文稿目录' })).toHaveAttribute('aria-expanded', 'false')
+      await page.keyboard.press('Control+Backslash')
+    }
     const panel = page.getByRole('dialog')
     await expect(panel).toBeVisible()
     const capture = async (name: string) => {
@@ -48,7 +51,7 @@ test('桌面停靠与窄屏抽屉，深浅色目录与提案不超出视口', as
       await capture('tree-' + colorScheme)
     }
     await panel.getByText(proposal, { exact: true }).click()
-    if (width < 1380) await expect(panel).toBeHidden()
+    if (width < 1024) await expect(panel).toBeHidden()
     await expect(body(page)).toHaveAttribute('contenteditable', 'false')
     await capture('proposal-dark')
     await page.emulateMedia({ colorScheme: 'light' })

@@ -75,7 +75,7 @@ test('公式输入、实时预览、修改与撤销、导出、刷新、窄屏�
   await title(page).click()
   await expect(field).toHaveCount(0)
   await save(page)
-  const markdown = await downloadText(page, () => menu(page, '导出人工 Markdown'))
+  const markdown = await downloadText(page, () => menu(page, '导出 Markdown'))
   expect(markdown).toContain('$' + inline + '$。')
   expect(markdown).toContain('$$\n' + block + '_0\n$$')
   await page.reload()

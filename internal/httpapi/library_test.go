@@ -145,7 +145,9 @@ func TestInbox(t *testing.T) {
 		path := inbox + "/" + action
 		s.request(t, "POST", path, "", "{}", 428)
 		s.request(t, "POST", path, v2, "{}", 412)
-		s.request(t, "POST", sample+"/"+action, v1, "{}", 400)
+		if action == "approve" {
+			s.request(t, "POST", sample+"/"+action, v1, "{}", 400)
+		}
 		s.request(t, "POST", inbox+"/approve", v1, `{"parentId":"sensor-grid"}`, 400)
 		body, h := s.request(t, "POST", path, v1, "{}", 200)
 		var d store.Document

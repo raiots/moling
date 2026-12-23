@@ -36,7 +36,7 @@ export function directoryPages(docs: Summary[]) {
   return buildTree(docs).flatMap(flatten)
 }
 
-function lineage(docs: Summary[], id: Parent) {
+export function lineage(docs: Summary[], id: Parent) {
   const chain: Summary[] = []
   while (id !== null) {
     const doc = docs.find(item => item.docId === id && inTree(item))

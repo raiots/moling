@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test, body, title, menu } from './helpers'
+import { test, body, title, openPage, menu } from './helpers'
 
 test('桌面、平板与手机，检查选区、焦点、外观和目录', async ({ page }) => {
   const errors: Error[] = []
@@ -13,7 +13,7 @@ test('桌面、平板与手机，检查选区、焦点、外观和目录', async
     await capture('blank-' + width)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
-  await menu(page, '润色示例')
+  await openPage(page, 'sample')
   await expect(title(page)).toHaveValue('机翼载荷反演笔记')
   await expect(body(page)).toBeFocused()
   await page.keyboard.press('Escape')
@@ -39,7 +39,7 @@ test('桌面、平板与手机，检查选区、焦点、外观和目录', async
     await expect(toolbar).toHaveCount(0)
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => page.evaluate(() => getSelection()?.isCollapsed)).toBe(true)
-    await page.keyboard.press('Control+Backslash')
+    if (width < 1024) await page.keyboard.press('Control+Backslash')
     await expect(page.getByRole('dialog')).toBeVisible()
     await capture('directory-' + width)
     if (width === 1440) {
@@ -49,7 +49,7 @@ test('桌面、平板与手机，检查选区、焦点、外观和目录', async
       await expect(body(page)).toBeFocused()
     }
     if (width === 375) await page.mouse.click(365, 340)
-    else await page.keyboard.press('Escape')
+    else await page.keyboard.press(width === 1440 ? 'Control+Backslash' : 'Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
@@ -95,6 +95,7 @@ test('长文、长标题无横向溢出，滚动至顶部附近时工具条向�
   for (const width of [1440, 768, 375]) {
     await page.setViewportSize({ width, height: 750 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.mouse.move(width / 2, 360)
     await page.mouse.wheel(0, -100000)
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
     await page.mouse.wheel(0, 800)

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test, body, title, menu, downloadText, save } from './helpers'
+import { test, body, title, openPage, menu, downloadText, save } from './helpers'
 import sample from '../../../fixtures/sample.json' with { type: 'json' }
 
 test('首访直接写作，标题与正文双向切换，组合输入结束后自动保存', async ({ page, request }) => {
@@ -58,7 +58,7 @@ test('输入规则和快捷键即时转换，恢复格式与导出 Markdown', as
   await save(page)
   await page.reload()
   await expect(body(page).locator('ol strong')).toHaveText('有序')
-  const text = await downloadText(page, () => menu(page, '导出人工 Markdown'))
+  const text = await downloadText(page, () => menu(page, '导出 Markdown'))
   expect(text).toContain('## 载荷\n\n**bold** *italic* `code`')
   expect(text).toContain('> 引用')
   expect(text).toContain('- 条目')
@@ -70,7 +70,7 @@ test('示例回访、人工导出和跨段复制均隔离固定润色，切稿�
   await page.goto('/')
   await expect(body(page)).toBeFocused()
   await page.keyboard.insertText('保留在原稿')
-  await menu(page, '润色示例')
+  await openPage(page, 'sample')
   await expect(title(page)).toHaveValue(sample.title)
   await page.keyboard.press('Control+z')
   await expect(body(page).locator('p')).toHaveCount(3)
@@ -88,9 +88,9 @@ test('示例回访、人工导出和跨段复制均隔离固定润色，切稿�
   expect(html).toContain('同一张纸')
   expect(html).not.toContain('data-ai-widget')
   for (const group of sample.runs[0]!.groups) expect(html).not.toContain(group.outputs[0]!.text)
-  const markdown = await downloadText(page, () => menu(page, '导出人工 Markdown'))
+  const markdown = await downloadText(page, () => menu(page, '导出 Markdown'))
   expect(markdown).toBe(sample.humanMarkdown)
-  await menu(page, '空白稿')
+  await openPage(page, 'draft')
   await expect(body(page)).toHaveText('保留在原稿')
 })
 

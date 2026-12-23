@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { loadDocuments, readDocument } from '../data/client'
+import { createDocument, loadDocuments, loadLibrary, readDocument } from '../data/client'
 import { WritingSession } from '../data/session'
 import { useReading } from '../review/useReading'
 import { HoldCompare } from '../review/ModeMenu'
@@ -20,8 +20,13 @@ export function App() {
     const previous = link ?? localStorage.getItem('document')
     loadDocuments(controller.signal)
       .then(async library => {
-        const id = library.docs.find(doc => doc.docId === previous && doc.reviewStatus !== 'archived')?.docId ?? 'draft'
-        const doc = await readDocument(id, controller.signal)
+        const current = library.docs.find(doc => doc.docId === previous)
+          ?? library.docs.find(doc => doc.docId === 'draft')
+          ?? library.docs.find(doc => doc.kind === 'doc' && doc.reviewStatus !== 'pending')
+        if (controller.signal.aborted) return
+        const doc = current ? await readDocument(current.docId, controller.signal) : await createDocument({ kind: 'doc' })
+        if (!current) library = await loadLibrary(controller.signal)
+        const id = doc.docId
         if (controller.signal.aborted) return
         if (link) {
           sessionStorage.removeItem('timeline')
@@ -78,8 +83,7 @@ function WritingPage({ session }: { session: WritingSession }) {
     }
   }, [session])
 
-  return <>
-    <Navigation reading={reading} session={session} state={state} />
+  return <Navigation reading={reading} session={session} state={state}>
     {!state.timeline && reading.focused && <HoldCompare reading={reading} />}
     {(status === '版本冲突' || error) && <div role="alert" className={styles.notice}>
       {error}
@@ -97,5 +101,5 @@ function WritingPage({ session }: { session: WritingSession }) {
         <ManuscriptEditor editor={editor} reading={reading} session={session} state={state} />
       </div>
     </main>
-  </>
+  </Navigation>
 }

@@ -6,7 +6,7 @@ test('目录只展示已生效页面，重新加载可恢复三级页面', async
   expect(docs.some((d: { kind: string }) => d.kind === 'memo')).toBe(true)
   expect(docs.some((d: { reviewStatus: string }) => d.reviewStatus === 'pending')).toBe(true)
   await page.goto('/')
-  await page.getByRole('button', { name: '文稿目录' }).click()
+  await expect(page.getByRole('dialog', { name: '文稿目录' })).toBeVisible()
   const directory = page.getByRole('dialog', { name: '文稿目录' })
   await expect(directory.getByRole('button')).toHaveCount(5)
   await expect(directory.getByText('振型截断与病态性')).toBeVisible()

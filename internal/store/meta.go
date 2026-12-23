@@ -60,7 +60,7 @@ func (d *Document) validateMeta(fields map[string]json.RawMessage) bool {
 		d.ProposedParentID != nil && !idPattern.MatchString(*d.ProposedParentID) {
 		return false
 	}
-	if d.ReviewStatus != "none" && d.Authorship == "human" || d.Authorship == "ai" && d.ReviewStatus == "none" {
+	if d.ReviewStatus != "none" && d.ReviewStatus != "archived" && d.Authorship == "human" || d.Authorship == "ai" && d.ReviewStatus == "none" {
 		return false
 	}
 	tags, refs, ok := normalize(d.DocID, d.Tags, d.Citations)

@@ -70,3 +70,12 @@ export function approveDocument(id: DocId, etag: string, parentId?: DocId | null
 export function archiveDocument(id: DocId, etag: string) {
   return change(documentPath(id) + '/archive', 'POST', {}, etag)
 }
+
+export async function deleteDocument(id: DocId, etag: string) {
+  const response = await fetch(documentPath(id), {
+    method: 'DELETE', headers: { 'If-Match': etag }, signal: AbortSignal.timeout(20000),
+  })
+  if (response.status === 412) return { conflict: etag } as const
+  if (!response.ok) await json(response)
+  return { saved: undefined } as const
+}

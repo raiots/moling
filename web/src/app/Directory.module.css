@@ -15,9 +15,9 @@
 }
 .directory::backdrop { background: light-dark(rgb(32 34 31 / 20%), rgb(0 0 0 / 48%)); }
 .directory[open]:not(:modal) {
-  position: fixed;
-  top: 64px;
-  height: calc(100dvh - 64px);
+  position: static;
+  width: var(--sidebar);
+  max-width: none;
 }
 :global(body):has(.directory:modal) { overflow: hidden; }
 .directory a {
@@ -54,8 +54,8 @@
   color: var(--ink);
   border-radius: 5px;
 }
-.row[data-depth="2"] { padding-left: 18px; }
-.row[data-depth="3"] { padding-left: 36px; }
+.row[data-depth="2"] { margin-left: 18px; }
+.row[data-depth="3"] { margin-left: 36px; }
 .row button { color: var(--muted); min-width: 28px; padding: 0 4px; font-size: 18px; }
 .arrow { width: 28px; flex-shrink: 0; }
 .arrow[aria-expanded="true"] { transform: rotate(90deg); }
@@ -107,4 +107,21 @@
 @media (any-pointer: coarse) {
   .row button { min-width: 34px; min-height: 38px; }
   .arrow { width: 34px; }
+}
+
+.confirm {
+  width: min(380px, 90vw);
+  padding: 22px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.confirm::backdrop { background: rgb(0 0 0 / 24%); }
+.confirm h2 { font-size: 17px; margin: 0; font-weight: var(--weight); }
+.confirm p { margin: 14px 0 20px; line-height: 1.8; overflow-wrap: anywhere; }
+.confirm > div { display: flex; justify-content: flex-end; gap: 12px; }
+.confirm button:last-child {
+  color: light-dark(#913e32, #ffb4a8);
+  background: color-mix(in srgb, currentColor 9%, var(--paper));
 }

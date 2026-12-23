@@ -1,13 +1,13 @@
 import { useState, type RefObject } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import type { Summary } from '../domain/document'
-import { pageTitle, validMoveTargets, type TreeNode } from '../domain/tree'
+import { pageTitle, type TreeNode } from '../domain/tree'
 import type { useTreeDrag } from './useTreeDrag'
 import layout from './App.module.css'
 import styles from './Directory.module.css'
 
 export type TreeActions = {
-  docs: Summary[]
+  archive: (id: string) => void
+  remove: (node: TreeNode) => void
   active: string
   panel: RefObject<HTMLDialogElement | null>
   collapsed: string[]
@@ -31,18 +31,8 @@ function PageMenu({ node, actions }: Props) {
       <Menu.Trigger aria-label={'页面菜单 · ' + label} title="页面菜单" disabled={actions.busy}>⋯</Menu.Trigger>
       {open && <Menu.Portal container={actions.panel.current}>
         <Menu.Content className={layout.menu} align="end" collisionPadding={8}>
-          {child && <Menu.Item onSelect={create}>新建子页</Menu.Item>}
-          <Menu.Sub>
-            <Menu.SubTrigger>移动到… <span>›</span></Menu.SubTrigger>
-            <Menu.Portal container={actions.panel.current}>
-              <Menu.SubContent className={layout.menu} collisionPadding={8}>
-                {validMoveTargets(actions.docs, id).map(t =>
-                  <Menu.Item key={t.id ?? ''} onSelect={() => actions.drag.move(id, t.id, 'inside')}>
-                    {t.label}{node.parentId === t.id && <span aria-hidden>✓</span>}
-                  </Menu.Item>)}
-              </Menu.SubContent>
-            </Menu.Portal>
-          </Menu.Sub>
+          <Menu.Item onSelect={() => actions.archive(id)}>归档页面</Menu.Item>
+          <Menu.Item onSelect={() => actions.remove(node)}>删除页面</Menu.Item>
         </Menu.Content>
       </Menu.Portal>}
     </Menu.Root>

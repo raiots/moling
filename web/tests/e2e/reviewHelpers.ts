@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
-import { menu, title } from './helpers'
+import { openPage, title } from './helpers'
 import sample from '../../../fixtures/sample.json' with { type: 'json' }
 
 export const modeButton = (page: Page) => page.getByRole('button', { name: /^阅读模式/ })
@@ -13,7 +13,7 @@ export async function switchMode(page: Page, name: string) {
 export async function openSample(page: Page) {
   await page.goto('/')
   await expect(modeButton(page)).toHaveText('只看我')
-  await menu(page, '润色示例')
+  await openPage(page, 'sample')
   await expect(title(page)).toHaveValue(sample.title)
   await expect(modeButton(page)).toHaveText('对照')
 }

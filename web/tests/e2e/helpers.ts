@@ -38,3 +38,9 @@ export async function save(page: Page) {
   await page.keyboard.press('Control+s')
   await expect(page.getByRole('status')).toHaveText('已保存')
 }
+
+export async function openPage(page: Page, id: string) {
+  const toggle = page.getByRole('button', { name: '文稿目录' })
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+  await page.locator('[data-page="' + id + '"] a').click()
+}

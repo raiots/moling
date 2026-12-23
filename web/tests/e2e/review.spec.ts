@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test, body, menu, save, downloadText } from './helpers'
+import { test, body, openPage, menu, save, downloadText } from './helpers'
 import { capture, modeButton, openSample, switchMode } from './reviewHelpers'
 import sample from '../../../fixtures/sample.json' with { type: 'json' }
 
@@ -26,18 +26,18 @@ test('键盘菜单与每篇稿件的模式记忆，只看 AI 只显示实际结�
   await expect(page.locator('section')).not.toContainText('同一张纸')
   await expect(page.locator('footer')).toHaveText(sample.runs[0]!.label)
   await capture(page, 'ai-only-1440')
-  const markdown = await downloadText(page, () => menu(page, '导出人工 Markdown'))
+  const markdown = await downloadText(page, () => menu(page, '导出 Markdown'))
   expect(markdown).toBe(sample.humanMarkdown)
   await page.reload()
   await expect(modeButton(page)).toHaveText('只看 AI')
-  await menu(page, '空白稿')
+  await openPage(page, 'draft')
   await expect(modeButton(page)).toHaveText('只看我')
   await switchMode(page, '只看 AI')
   await expect(page.locator('footer, [data-output-id]')).toHaveCount(0)
   await capture(page, 'ai-only-empty-1440')
   await page.getByRole('button', { name: '返回原稿' }).click()
   await expect(body(page)).toBeFocused()
-  await menu(page, '润色示例')
+  await openPage(page, 'sample')
   await expect(modeButton(page)).toHaveText('只看 AI')
 })
 

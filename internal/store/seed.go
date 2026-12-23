@@ -17,7 +17,17 @@ func regular(path string) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
+func autoSeed(id string) bool                 { return id == "draft" || id == "sample" }
+func (s *Store) deletedSeed(id string) string { return filepath.Join(s.data, ".deleted-"+id) }
+
 func (s *Store) copySeed(id string) (Document, error) {
+	if autoSeed(id) {
+		if _, err := regular(s.deletedSeed(id)); err == nil {
+			return Document{}, ErrUnknown
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return Document{}, err
+		}
+	}
 	data, err := regular(filepath.Join(s.fixtures, id+".json"))
 	if err != nil {
 		return Document{}, err
@@ -63,7 +73,7 @@ func (s *Store) seed() error {
 		if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-		if _, err := s.copySeed(id); err != nil {
+		if _, err := s.copySeed(id); err != nil && err != ErrUnknown {
 			return err
 		}
 	}

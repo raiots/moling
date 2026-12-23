@@ -14,17 +14,16 @@
 }
 .composer textarea::placeholder { color: var(--muted); opacity: 1; }
 .composer { padding-bottom: 8px; }
-.composer input { max-width: 10em; min-height: 32px; border-bottom: 1px solid var(--line); }
-.line, .filters, .selection, .empty, .doc small {
+.line, .filters, .empty, .doc small {
   font: 13px / 1.6 var(--controls);
   color: var(--muted);
 }
-.line, .filters, .selection, .tags, .line label {
+.line, .filters, .tags {
   display: flex;
   align-items: center;
   gap: 4px 16px;
 }
-.line, .selection { flex-wrap: wrap; }
+.line { flex-wrap: wrap; }
 .stream button {
   min-height: 32px;
   min-width: 0;
@@ -45,14 +44,9 @@
   border-block: 1px solid var(--line);
   font-size: var(--small);
 }
-.filters select {
-  border: none;
-  background: var(--paper);
-  font: inherit;
-  color: var(--ink);
-  cursor: pointer;
-  min-height: 36px;
-}
+.options[role="menu"] { min-width: 158px; }
+.filters .trigger { flex: none; gap: 6px; color: var(--ink); }
+.trigger span { color: var(--muted); }
 .tags {
   min-width: 0;
   overflow-x: auto;
@@ -66,13 +60,13 @@
   scroll-margin-block: 72px 110px;
 }
 .body { margin: 6px 0 8px; white-space: pre-wrap; }
-.line label { min-height: 34px; cursor: pointer; gap: 7px; }
-.line input[type=checkbox] {
-  accent-color: var(--accent);
-  width: 14px;
-  height: 14px;
+.stream .body button {
+  display: inline;
+  min-height: 0;
+  padding: 0;
   margin: 0;
-  cursor: pointer;
+  color: var(--accent);
+  vertical-align: baseline;
 }
 .doc {
   display: block;
@@ -89,19 +83,9 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.selection {
-  position: fixed;
-  inset: auto 0 0;
-  margin: auto;
-  width: inherit;
-  background: var(--paper);
-  border-top: 1px solid var(--line);
-  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
-}
 .empty { text-align: center; padding-top: 4em; }
 @media (width < 640px) {
-  .filters, .selection { gap: 4px 8px; font-size: 13px; }
-  .stream .selection .primary { font-size: 13px; }
+  .filters { gap: 4px 8px; font-size: 13px; }
   .tags { padding-inline: 6px; gap: 12px; }
   .entry { padding-block: 18px; }
   .stream button { min-height: 36px; }
