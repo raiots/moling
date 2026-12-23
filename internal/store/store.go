@@ -76,7 +76,7 @@ func (s *Store) read(id string) (Document, error) {
 	if s.failure != nil {
 		return Document{}, s.failure
 	}
-	if !idPattern.MatchString(id) {
+	if id == "tokens" || !idPattern.MatchString(id) {
 		return Document{}, ErrUnknown
 	}
 	path := s.path(id)

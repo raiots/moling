@@ -3,6 +3,10 @@ package store
 import "time"
 
 func (s *Store) Archive(id, ifMatch string) (Document, error) {
+	return s.ArchiveAs("human:owner", id, ifMatch)
+}
+
+func (s *Store) ArchiveAs(actor, id, ifMatch string) (Document, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	docs, err := s.catalog()
@@ -44,6 +48,6 @@ func (s *Store) Archive(id, ifMatch string) (Document, error) {
 		}
 	}
 	archived := changes[0]
-	event := approval{At: now, Action: "archive", DocID: id, Revision: archived.Revision, Actor: "human:owner"}
+	event := approval{At: now, Action: "archive", DocID: id, Revision: archived.Revision, Actor: actor}
 	return archived, s.commitBatch(changes, &event)
 }

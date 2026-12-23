@@ -6,10 +6,24 @@ type NewDocument = Partial<Manuscript> & Editable & Pick<Metadata, 'kind'> & { p
 const path = '/api/docs'
 const documentPath = (id: DocId) => path + '/' + encodeURIComponent(id)
 
-async function json(response: Response) {
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.error || '文稿请求失败')
-  return data
+export class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+  }
+}
+
+const unauthorized = new Set<() => void>()
+
+export function onUnauthorized(notify: () => void) {
+  unauthorized.add(notify)
+  return () => { unauthorized.delete(notify) }
+}
+
+export async function json(response: Response) {
+  if (response.ok) return response.json()
+  const data = await response.json().catch(() => null)
+  if (response.status === 401) unauthorized.forEach(notify => notify())
+  throw new HttpError(response.status, data?.error || '文稿请求失败')
 }
 
 export async function loadLibrary(signal: AbortSignal) {
@@ -32,7 +46,7 @@ export async function readDocument(id: DocId, signal?: AbortSignal): Promise<Sna
   return json(await fetch(documentPath(id), { signal: signal ?? AbortSignal.timeout(15000) }))
 }
 
-async function submit(url: string, method: 'PUT' | 'POST', fields: object, etag?: string) {
+export async function submit(url: string, method: 'PUT' | 'POST', fields: object, etag?: string) {
   return fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json', ...(etag ? { 'If-Match': etag } : {}) },

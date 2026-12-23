@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -21,6 +22,10 @@ type CreateRequest struct {
 }
 
 func (s *Store) Create(req CreateRequest) (Document, error) {
+	return s.CreateAs("human:owner", req)
+}
+
+func (s *Store) CreateAs(actor string, req CreateRequest) (Document, error) {
 	if req.Kind != "doc" && req.Kind != "memo" || req.Kind == "memo" && req.ParentID != nil ||
 		req.SchemaVersion != nil && *req.SchemaVersion != 1 {
 		return Document{}, ErrInvalid
@@ -51,6 +56,13 @@ func (s *Store) Create(req CreateRequest) (Document, error) {
 		return Document{}, ErrConflict
 	}
 	d := Document{Human: h, Metadata: humanMeta(req.Kind, now), DocID: id, Revision: "rev-1", UpdatedAt: now, Runs: []Run{}}
+	d.CreatedBy = actor
+	if strings.HasPrefix(actor, "agent:") {
+		if req.Kind != "memo" {
+			return Document{}, ErrInvalid
+		}
+		d.Authorship = "ai"
+	}
 	tags, refs, ok := normalize(id, req.Tags, req.Citations)
 	if !ok || !docs.hasRefs(refs) {
 		return Document{}, invalid("标签或引用无效")

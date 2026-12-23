@@ -7,7 +7,8 @@ import layout from './App.module.css'
 import styles from './Directory.module.css'
 
 export type TreeActions = {
-  archive: (id: string) => void
+  treeVersion: string
+  archive: (id: string, version: string) => void
   active: string
   panel: RefObject<HTMLDialogElement | null>
   collapsed: string[]
@@ -20,18 +21,18 @@ export type TreeActions = {
 type Props = { node: TreeNode; actions: TreeActions }
 
 function PageMenu({ node, actions }: Props) {
-  const [open, setOpen] = useState(false)
+  const [version, setVersion] = useState<string>()
   const id = node.docId
   const label = pageTitle(node)
   const child = node.depth < 3
   const create = () => actions.create(id)
   return <div className={styles.actions}>
     {child && <button aria-label={'新建子页 · ' + label} title="新建子页" disabled={actions.busy} onClick={create}>+</button>}
-    <Menu.Root modal={false} open={open} onOpenChange={setOpen}>
+    <Menu.Root modal={false} open={!!version} onOpenChange={open => setVersion(open ? actions.treeVersion : undefined)}>
       <Menu.Trigger aria-label={'页面菜单 · ' + label} title="页面菜单" disabled={actions.busy}>⋯</Menu.Trigger>
-      {open && <Menu.Portal container={actions.panel.current}>
+      {version && <Menu.Portal container={actions.panel.current}>
         <Menu.Content className={layout.menu + ' ' + layout.single} align="end" collisionPadding={8}>
-          <Menu.Item onSelect={() => actions.archive(id)}>归档页面</Menu.Item>
+          <Menu.Item onSelect={() => actions.archive(id, version)}>归档页面</Menu.Item>
         </Menu.Content>
       </Menu.Portal>}
     </Menu.Root>

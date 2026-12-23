@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { createDocument, loadDocuments, loadLibrary, readDocument } from '../data/client'
+import { createDocument, loadDocuments, loadLibrary, onUnauthorized, readDocument } from '../data/client'
+import { LoginForm, LoginView } from '../auth/LoginView'
+import { session as checkSession } from '../data/auth'
+import { connectEvents } from '../data/events'
 import { WritingSession } from '../data/session'
 import { useReading } from '../review/useReading'
 import { ManuscriptEditor, useManuscript } from '../editor/ManuscriptEditor'
@@ -13,6 +16,28 @@ import { download } from './download'
 import styles from './App.module.css'
 
 export function App() {
+  const [access, setAccess] = useState<Awaited<ReturnType<typeof checkSession>>>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    checkSession(controller.signal).then(setAccess).catch(() => {
+      if (!controller.signal.aborted) setFailed(true)
+    })
+    return () => controller.abort()
+  }, [])
+  if (!access) return <main className={styles.sheet}>
+    {failed ? <p role="alert">连接失败。<button onClick={() => location.reload()}>重新加载</button></p>
+      : <p role="status">正在读取…</p>}
+  </main>
+  if (access.authRequired && !access.authenticated) {
+    return <LoginView onLogin={() => setAccess({ ...access, authenticated: true })} />
+  }
+  return <Library onLogout={access.authRequired ? () => setAccess({ ...access, authenticated: false }) : undefined} />
+}
+
+type Access = { onLogout?: () => void }
+
+function Library({ onLogout }: Access) {
   const [loaded, setLoaded] = useState<WritingSession>()
   const [error, setError] = useState('')
 
@@ -42,16 +67,21 @@ export function App() {
     return () => controller.abort()
   }, [])
 
-  if (loaded) return <WritingPage session={loaded} />
+  if (loaded) return <WritingPage session={loaded} onLogout={onLogout} />
   return <main className={styles.sheet}>{error
     ? <p role="alert">{error}。<button onClick={() => location.reload()}>重新加载</button></p>
     : <p role="status">正在读取…</p>}</main>
 }
 
-function WritingPage({ session }: { session: WritingSession }) {
+function WritingPage({ session, onLogout }: Access & { session: WritingSession }) {
   const state = useSyncExternalStore(session.subscribe, session.get)
-  const { draft, status, source, error, view, library: { docs } } = state
+  const { draft, status, source, error, view, authExpired, library: { docs } } = state
+  useEffect(() => onUnauthorized(session.expire), [session])
+  useEffect(() => {
+    if (!authExpired) return connectEvents(session)
+  }, [session, authExpired])
   const editing = view === 'doc'
+  const archived = source.reviewStatus === 'archived' || !docs.some(doc => doc.docId === source.docId)
   const editor = useManuscript(session, state)
   const reading = useReading(editor, session, state)
   const page = useRef({ scroll: 0, load: state.load })
@@ -86,18 +116,24 @@ function WritingPage({ session }: { session: WritingSession }) {
   }, [session])
 
   return <Navigation reading={reading} session={session} state={state}>
-    {(status === '版本冲突' || error) && <div role="alert" className={styles.notice}>
+    {authExpired && <div className={styles.notice}>
+      <span role="alert">{status === '已保存' || status === '版本冲突'
+        ? '登录已过期，请重新登录。' : '登录已过期，草稿已保留。登录后将重试保存。'}</span>
+      <LoginForm onLogin={session.resume} inline />
+    </div>}
+    {!authExpired && (status === '版本冲突' || error || (editing && archived)) && <div role="alert" className={styles.notice}>
       {error}
+      {archived && <span>文稿已在其他页面归档</span>}
       {status === '版本冲突' && <>
-        <span>其他页面已保存新版本。当前保留本地稿。</span>
+        <span>服务端已有新版本，当前保留本地未保存稿</span>
         <button onClick={() => download(draft)}>导出本地稿 (.md)</button>
-        <button onClick={() => session.save(true)}>以本地稿强制保存</button>
+        {!archived && <button onClick={() => session.save(true)}>以本地稿强制保存</button>}
         <button onClick={() => session.open(source.docId, true)}>加载服务端最新</button>
       </>}
     </div>}
     <main aria-label={view === 'timeline' ? '随记时间流' : undefined}>
       <TimelineView session={session} state={state} />
-      {view === 'settings' && <SettingsView />}
+      {view === 'settings' && <SettingsView onLogout={onLogout} />}
       {view === 'search' && <SearchView docs={docs} onOpenDoc={id => session.open(id)} />}
       {view === 'ai' && <AiReviewView docs={docs} busy={state.busy} notice={state.notice}
         onOpen={id => session.open(id)}

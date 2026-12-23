@@ -65,9 +65,13 @@ test('Block cyclic and overly deep moves locally, preserve valid subtrees, and r
     headers: { 'If-Match': version }, data: { parentId: null, index: 0 },
   })
   expect(result.ok()).toBe(true)
-  await child.dragTo(root)
-  await expect(page.getByText('目录已在其他页面更新，已刷新最新结构')).toBeVisible()
+  const stale = await request.post('/api/docs/wing-modes/move', {
+    headers: { 'If-Match': version }, data: { parentId: 'sample', index: 0 },
+  })
+  expect(stale.status()).toBe(412)
   await expect(row(page, 'sensor-grid')).toHaveAttribute('data-depth', '1')
+  await child.dragTo(root)
+  await expect(path(page)).toHaveText('机翼载荷反演笔记 / 振型截断与病态性')
 })
 
 test('Isolate pending proposals and mark approved documents as collaborative after human edits', async ({ page }) => {

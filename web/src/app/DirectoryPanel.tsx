@@ -64,9 +64,10 @@ export const DirectoryPanel = memo(function DirectoryPanel(props: Props) {
   const drag = useTreeDrag(docs, session, reveal)
   const actions: TreeActions = {
     active, panel, collapsed, open, drag, busy,
-    archive: id => {
+    treeVersion: session.get().library.treeVersion,
+    archive: (id, version) => {
       onDismiss()
-      void session.directory({ type: 'archive', id })
+      void session.directory({ type: 'archive', id, version })
     },
     toggle: id => collapsed.includes(id) ? reveal(id) : setCollapsed([...collapsed, id]),
     create: parentId => {

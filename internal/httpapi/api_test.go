@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"moling/internal/auth"
 	"moling/internal/store"
 )
 
@@ -33,7 +34,11 @@ func start(t *testing.T) server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := httptest.NewServer(New(s, dist))
+	tokens, err := auth.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(New(s, dist, tokens, auth.Password{}))
 	t.Cleanup(ts.Close)
 	return server{ts.URL, dir}
 }
@@ -70,7 +75,7 @@ const (
 func TestSnapshot(t *testing.T) {
 	s := start(t)
 	data, _ := s.request(t, "GET", "/healthz", "", "", 200)
-	if strings.TrimSpace(data) != `{"mode":"demo-local","status":"ok"}` {
+	if strings.TrimSpace(data) != `{"authRequired":false,"mode":"demo-local","status":"ok"}` {
 		t.Fatal(data)
 	}
 	data, _ = s.request(t, "GET", "/api/docs", "", "", 200)

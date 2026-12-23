@@ -7,7 +7,27 @@ export type DirectoryAction =
   | { type: 'create'; parentId: DocId | null }
   | { type: 'move'; id: DocId; target: DocId | null; zone: DropZone }
   | { type: 'approve'; id: DocId; parentId?: DocId | null }
-  | { type: 'archive'; id: DocId }
+  | { type: 'archive'; id: DocId; version?: string }
+
+export function archiveScope({ docs, treeVersion }: Library, id: DocId) {
+  const root = docs.find(doc => doc.docId === id)
+  function subtree(items: Library['docs']) {
+    const ids = new Set<DocId>()
+    for (const page of directoryPages(items)) {
+      if (page.docId === id || (page.parentId && ids.has(page.parentId))) ids.add(page.docId)
+    }
+    return ids
+  }
+  const original = subtree(docs)
+  function matches(current: Library) {
+    const target = current.docs.find(doc => doc.docId === id)
+    if (!root || !target || target.reviewStatus !== root.reviewStatus) return false
+    if (root.reviewStatus === 'pending') return target.revision === root.revision
+    const latest = subtree(current.docs)
+    return original.has(id) && latest.size === original.size && [...original].every(item => latest.has(item))
+  }
+  return { treeVersion, matches }
+}
 
 export function refresh() {
   return loadLibrary(AbortSignal.timeout(15000))

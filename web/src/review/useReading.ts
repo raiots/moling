@@ -57,7 +57,7 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
       !matchMedia('(prefers-reduced-motion: reduce)').matches
     article.toggleAttribute('data-returning', from === 'ai-only' && mode !== from)
     article.toggleAttribute('data-opening', opening)
-    const settings = { mode, runs: source.runs, readOnly: source.reviewStatus === 'pending' }
+    const settings = { mode, runs: source.runs, readOnly: ['pending', 'archived'].includes(source.reviewStatus) }
     updateReview(editor, { ...settings, closing })
     if (opening) {
       void article.offsetHeight

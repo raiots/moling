@@ -8,6 +8,7 @@ export type View = 'doc' | 'timeline' | 'search' | 'ai' | 'settings'
 export type State = {
   library: Library
   view: View
+  authExpired: boolean
   busy: boolean
   notice: string
   source: Snapshot
@@ -18,7 +19,7 @@ export type State = {
   load: number
 }
 
-export function initial(source: Snapshot, load: number): Omit<State, 'library' | 'busy' | 'notice' | 'view'> {
+export function initial(source: Snapshot, load: number): Omit<State, 'library' | 'authExpired' | 'busy' | 'notice' | 'view'> {
   const humanDoc = editableDoc(source.humanDoc, randomId())
   const { title, tags, citations } = source
   return { source, draft: { title, tags, citations, humanDoc }, status: '已保存', composing: false, error: '', load }

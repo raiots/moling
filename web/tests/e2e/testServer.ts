@@ -5,10 +5,10 @@ import { expect, type APIRequestContext } from '@playwright/test'
 const address = '127.0.0.1:18174'
 export const serverURL = 'http://' + address
 
-export async function withServer<T>(request: APIRequestContext, data: string, run: () => Promise<T>) {
+export async function withServer<T>(request: APIRequestContext, data: string, run: () => Promise<T>, password = '') {
   const server = spawn('./bin/kb', [], {
     cwd: '..',
-    env: { ...process.env, KB_DATA_DIR: data, KB_ADDR: address, KB_WEB_DIST_DIR: 'web/dist', KB_FIXTURES_DIR: 'fixtures' },
+    env: { ...process.env, KB_ADMIN_PASSWORD: password, KB_ADMIN_PASSWORD_HASH: '', KB_DATA_DIR: data, KB_ADDR: address, KB_WEB_DIST_DIR: 'web/dist', KB_FIXTURES_DIR: 'fixtures' },
   })
   let stderr = ''
   server.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk })

@@ -1,8 +1,8 @@
 import type { DocId, Manuscript, Snapshot } from '../domain/document'
 import { extractInlineTags, memoText } from '../domain/timeline'
-import { mutate, refresh, type DirectoryAction, type Library } from './directory'
+import { archiveScope, mutate, refresh, type DirectoryAction, type Library } from './directory'
 import { initial, type Draft, type State, type View } from './writingState'
-import { createDocument, readDocument, writeDocument } from './client'
+import { createDocument, HttpError, loadLibrary, readDocument, writeDocument } from './client'
 
 export class WritingSession {
   private state: State
@@ -16,7 +16,7 @@ export class WritingSession {
 
   constructor(source: Snapshot, library: Library) {
     const view = sessionStorage.getItem('timeline') === '1' ? 'timeline' : 'doc'
-    this.state = { ...initial(source, 0), library, busy: false, notice: '', view }
+    this.state = { ...initial(source, 0), library, authExpired: false, busy: false, notice: '', view }
   }
 
   get = () => this.state
@@ -30,8 +30,63 @@ export class WritingSession {
     this.listeners.forEach(notify => notify())
   }
 
+  expire = () => {
+    if (this.state.authExpired) return
+    window.clearTimeout(this.timer)
+    this.update({ authExpired: true })
+  }
+
+  resume = () => {
+    this.update({ authExpired: false, error: '' })
+    void this.save()
+  }
+
+  async sync(checkRuns: boolean, signal: AbortSignal) {
+    if (this.saving) await this.saving
+    if (signal.aborted || this.state.busy || this.saving) return false
+    const { source, library: before } = this.state
+    const request = this.request
+    const stale = () => this.state.busy || this.saving || source !== this.state.source ||
+      request !== this.request || before !== this.state.library
+    const timeout = AbortSignal.any([signal, AbortSignal.timeout(15000)])
+    const library = await loadLibrary(timeout)
+    if (signal.aborted || stale()) return false
+    const current = library.docs.find(item => item.docId === source.docId)
+    const changed = current?.revision !== source.revision && source.reviewStatus !== 'archived'
+    const next = checkRuns || changed ? await readDocument(source.docId, timeout) : undefined
+    if (signal.aborted || stale()) return false
+    if (JSON.stringify(before) !== JSON.stringify(library)) this.update({ library })
+    if (!next) return true
+    if (this.state.composing && this.state.status === '已保存' && changed) return false
+    this.reconcile(next)
+    return true
+  }
+
+  reconcile(next: Snapshot) {
+    const { source, status, load } = this.state
+    if (source.docId !== next.docId || this.saving || this.state.busy) return
+    if (next.runs.some(run => !source.runs.some(previous => previous.runId === run.runId))) {
+      this.update({ source: { ...source, runs: next.runs } })
+      this.notify('收到新的 AI 润色')
+    }
+    if (source.revision === next.revision) return
+    if (status !== '已保存') {
+      window.clearTimeout(this.timer)
+      this.conflict ??= '"' + next.revision + '"'
+      this.update({ status: '版本冲突', error: '' })
+      return
+    }
+    if (this.state.composing) return
+    if (JSON.stringify(source.humanDoc) !== JSON.stringify(next.humanDoc)) {
+      this.update(initial(next, load + 1))
+      return
+    }
+    const { title, tags, citations } = next
+    this.update({ source: next, draft: { ...this.state.draft, title, tags, citations } })
+  }
+
   change(fields: Partial<Draft>) {
-    if (this.state.source.reviewStatus === 'pending') return
+    if (['pending', 'archived'].includes(this.state.source.reviewStatus)) return
     const draft = { ...this.state.draft, ...fields }
     if (fields.humanDoc && this.state.source.kind === 'memo') {
       const oldTags = new Set(extractInlineTags(memoText(this.state.draft.humanDoc)))
@@ -48,14 +103,15 @@ export class WritingSession {
 
   private schedule() {
     window.clearTimeout(this.timer)
-    if (!this.state.busy && !this.state.composing && this.state.status === '未保存更改' && !this.saving) {
+    if (!this.state.authExpired && !this.state.busy && !this.state.composing && this.state.status === '未保存更改' && !this.saving) {
       this.timer = window.setTimeout(() => this.save(), 800)
     }
   }
 
   async save(force = false) {
     if (this.saving) await this.saving
-    if (this.state.busy || this.saving || this.state.composing || this.state.status === '已保存' || (this.conflict && !force)) return
+    if (this.state.authExpired || this.state.busy || this.saving || this.state.composing) return
+    if (this.state.status === '已保存' || (this.conflict && !force)) return
     window.clearTimeout(this.timer)
     this.saving = this.persist()
     await this.saving
@@ -77,7 +133,8 @@ export class WritingSession {
       this.update({ source: result.saved })
       await this.refreshLibrary()
       this.update({ status: this.state.draft === draft ? '已保存' : '未保存更改' })
-    } catch {
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) this.expire()
       this.update({ status: this.conflict ? '版本冲突' : '保存失败', error: this.conflict ? '保存失败，请重试' : '' })
     }
   }
@@ -92,18 +149,27 @@ export class WritingSession {
     try {
       this.update({ library: await refresh() })
     } catch {
-      this.notify('目录读取失败，请刷新后重试')
+      if (!this.state.authExpired) this.notify('目录读取失败，请刷新后重试')
     }
   }
 
   async directory(action: DirectoryAction) {
     if (this.state.busy || this.state.composing) return
+    const scope = action.type === 'archive' ? archiveScope(this.state.library, action.id) : undefined
+    if (action.type === 'archive' && action.version && action.version !== scope?.treeVersion) {
+      this.notify('目录已在其他页面更新，已刷新最新结构')
+      return
+    }
     if (action.type === 'create' || action.type === 'archive') {
       await this.save()
       if (this.state.status !== '已保存') return
     }
     if (this.saving) await this.saving
-    if (this.state.busy) return
+    if (this.state.busy || this.state.authExpired) return
+    if (scope && !scope.matches(this.state.library)) {
+      this.notify('目录结构已更新，请重新确认归档范围')
+      return
+    }
     this.request++
     this.update({ busy: true, notice: '' })
     let open: DocId | undefined
@@ -116,7 +182,7 @@ export class WritingSession {
       if (notice) this.notify(notice)
       open = next
     } catch (error) {
-      this.notify(error instanceof Error ? error.message : '目录操作失败，请重试')
+      if (!this.state.authExpired) this.notify(error instanceof Error ? error.message : '目录操作失败，请重试')
     } finally {
       this.update({ busy: false })
       this.schedule()
@@ -186,14 +252,14 @@ export class WritingSession {
       if (listed?.revision !== next.revision) await this.refreshLibrary()
       if (request !== this.request || this.state.composing || this.saving || this.state.draft !== previous) return
       if (discard && !this.conflict) return
-      if (next.reviewStatus === 'archived') {
+      if (next.reviewStatus === 'archived' && !discard) {
         this.notify('文稿已在其他页面归档')
         return
       }
       this.conflict = undefined
       this.activate(next, view)
     } catch {
-      if (request === this.request) this.update({ error: '读取失败，请重新打开文稿' })
+      if (!this.state.authExpired && request === this.request) this.update({ error: '读取失败，请重新打开文稿' })
     }
   }
 }

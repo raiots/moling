@@ -39,7 +39,7 @@ func (s *Store) storedCatalog() (catalog, error) {
 	}
 	for _, e := range entries {
 		id, ok := strings.CutSuffix(e.Name(), ".json")
-		if !ok || !idPattern.MatchString(id) {
+		if !ok || id == "tokens" || !idPattern.MatchString(id) {
 			continue
 		}
 		data, err := regular(s.path(id))

@@ -15,6 +15,8 @@ import (
 )
 
 func TestValidateListenAddr(t *testing.T) {
+	t.Setenv("KB_ADMIN_PASSWORD", "")
+	t.Setenv("KB_ADMIN_PASSWORD_HASH", "")
 	for _, addr := range []string{"localhost:8080", "127.0.0.1:0", "127.3.2.1:65535", "[::1]:8080"} {
 		if err := validateListenAddr(addr); err != nil {
 			t.Errorf("rejected valid listen address %q: %v", addr, err)
@@ -41,7 +43,7 @@ func TestServerStartup(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		t.Cleanup(cancel)
 		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestServerStartup$")
-		cmd.Env = append(os.Environ(), "KB_TEST_SERVER=1", "KB_ADDR="+addr,
+		cmd.Env = append(os.Environ(), "KB_ADMIN_PASSWORD=", "KB_ADMIN_PASSWORD_HASH=", "KB_TEST_SERVER=1", "KB_ADDR="+addr,
 			"KB_DATA_DIR="+dataDir, "KB_FIXTURES_DIR=../../fixtures")
 		return cmd
 	}
@@ -109,5 +111,28 @@ func TestServerStartup(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("first request after startup returned %s", resp.Status)
+	}
+}
+
+func TestRemoteListenGate(t *testing.T) {
+	t.Setenv("KB_ADMIN_PASSWORD", "")
+	t.Setenv("KB_ADMIN_PASSWORD_HASH", "")
+	for _, addr := range []string{"0.0.0.0:8080", "[::]:8080", "192.168.1.1:8080", "example.org:80"} {
+		if err := validateListenAddr(addr); err == nil {
+			t.Fatalf("accepted remote address %s without a password", addr)
+		}
+		t.Setenv("KB_ADMIN_PASSWORD", "test-password")
+		if err := validateListenAddr(addr); err != nil {
+			t.Error(err)
+		}
+		t.Setenv("KB_ADMIN_PASSWORD", "")
+	}
+	t.Setenv("KB_ADMIN_PASSWORD_HASH", "sha256:"+strings.Repeat("a", 64))
+	if err := validateListenAddr("0.0.0.0:8080"); err != nil {
+		t.Error(err)
+	}
+	t.Setenv("KB_ADMIN_PASSWORD_HASH", "sha256:bad")
+	if err := validateListenAddr("0.0.0.0:8080"); err == nil {
+		t.Fatal("accepted malformed hash")
 	}
 }

@@ -19,10 +19,7 @@
 }
 
 .settings p { margin: 8px 0 0; }
-.hint {
-  color: var(--muted);
-  font-size: var(--small);
-}
+.heading { display: flex; align-items: center; justify-content: space-between; }
 
 .options {
   display: flex;

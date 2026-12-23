@@ -190,15 +190,14 @@ test('Expand ancestors and open the third-level path after selecting a second-le
   await expect(path(page)).toHaveText(sample + ' / 振型截断与病态性 / ' + proposal)
 })
 
-test('Show the 412 conflict and actual placement after approval in another window', async ({ page, request }) => {
+test('Reject stale approvals and automatically refresh actual placement after approval in another window', async ({ page, request }) => {
   await viewButton(page, '审稿箱').click()
   const url = '/api/docs/ai-inbox-1'
   const version = (await request.get(url)).headers().etag!
   expect((await request.post(url + '/approve', { headers: { 'If-Match': version }, data: { parentId: null } })).ok()).toBe(true)
-  const conflict = page.waitForResponse(res => res.status() === 412)
-  await review(page).getByRole('button', { name: '确认放入' }).click()
-  await conflict
-  await expect(review(page)).toContainText('目录已在其他页面更新')
+  const stale = await request.post(url + '/approve', { headers: { 'If-Match': version }, data: {} })
+  expect(stale.status()).toBe(412)
+  await expect(review(page)).toContainText('当前没有待审文稿')
   await expect(row(page, 'ai-inbox-1')).toHaveAttribute('data-depth', '1')
   await expect(review(page).getByRole('article')).toHaveCount(0)
 })

@@ -8,17 +8,43 @@ import (
 	"net/http"
 	"strings"
 
+	"moling/internal/auth"
 	"moling/internal/store"
 )
 
-type api struct{ store *store.Store }
+type api struct {
+	store    *store.Store
+	tokens   *auth.Store
+	password auth.Password
+	sessions *auth.Sessions
+	events   *broker
+}
 
-func New(s *store.Store, dist string) http.Handler {
-	a := api{s}
+func New(s *store.Store, dist string, tokens *auth.Store, password auth.Password) http.Handler {
+	return newAPI(s, tokens, password).routes(dist)
+}
+
+func newAPI(s *store.Store, tokens *auth.Store, password auth.Password) *api {
+	return &api{
+		store: s, tokens: tokens, password: password,
+		sessions: auth.NewSessions(),
+		events:   &broker{subscribers: make(map[chan Event]struct{})},
+	}
+}
+
+func (a *api) routes(dist string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		send(w, 200, map[string]string{"status": "ok", "mode": "demo-local"})
+		send(w, 200, map[string]any{"status": "ok", "mode": "demo-local", "authRequired": a.password.Required()})
 	})
+	mux.HandleFunc("GET /api/auth/session", a.session)
+	mux.HandleFunc("GET /api/auth/whoami", a.whoami)
+	mux.HandleFunc("POST /api/auth/login", a.login)
+	mux.HandleFunc("POST /api/auth/logout", a.logout)
+	mux.HandleFunc("GET /api/tokens", func(w http.ResponseWriter, r *http.Request) { send(w, 200, a.tokens.List()) })
+	mux.HandleFunc("POST /api/tokens", a.createToken)
+	mux.HandleFunc("POST /api/tokens/{id}/revoke", a.revokeToken)
+	mux.HandleFunc("GET /api/events", a.stream)
 	mux.HandleFunc("GET /api/docs", a.list)
 	mux.HandleFunc("GET /api/search", a.search)
 	mux.HandleFunc("GET /api/docs/{id}", a.read)
@@ -28,7 +54,7 @@ func New(s *store.Store, dist string) http.Handler {
 	mux.HandleFunc("POST /api/docs/{id}/archive", a.action)
 	mux.HandleFunc("PUT /api/docs/{id}/human", a.update)
 	mux.HandleFunc("GET /", static(dist))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return a.authorize(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for _, part := range strings.Split(r.URL.Path, "/") {
 			if part == ".." || part == "." || strings.Contains(part, `\`) {
 				fail(w, 400, "路径无效")
@@ -36,7 +62,7 @@ func New(s *store.Store, dist string) http.Handler {
 			}
 		}
 		mux.ServeHTTP(w, r)
-	})
+	}))
 }
 
 func (a api) list(w http.ResponseWriter, r *http.Request) {
@@ -87,6 +113,9 @@ func (a api) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	doc, err := a.store.Update(r.PathValue("id"), tag, data)
+	if err == nil {
+		a.publish(r, "doc.updated", doc)
+	}
 	respond(w, doc, err)
 }
 

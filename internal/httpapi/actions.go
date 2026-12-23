@@ -34,11 +34,17 @@ func (a api) create(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "新建文稿参数无效")
 		return
 	}
-	doc, err := a.store.Create(req)
+	p := identity(r)
+	if p.Type == "agent" && req.Kind != "memo" {
+		fail(w, 403, "Agent 请通过提案或变更单创建文稿")
+		return
+	}
+	doc, err := a.store.CreateAs(p.Actor, req)
 	if err != nil {
 		respond(w, doc, err)
 		return
 	}
+	a.publish(r, "doc.created", doc)
 	w.Header().Set("ETag", doc.ETag())
 	send(w, http.StatusCreated, doc)
 }
@@ -58,8 +64,11 @@ func (a api) action(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var d store.Document
 	var err error
+	var event string
+	actor := identity(r).Actor
 	switch r.Pattern {
 	case "POST /api/docs/{id}/move":
+		event = "doc.moved"
 		var req struct {
 			ParentID *string `json:"parentId"`
 			Index    *int    `json:"index"`
@@ -70,6 +79,7 @@ func (a api) action(w http.ResponseWriter, r *http.Request) {
 		}
 		d, err = a.store.Move(id, tag, req.ParentID, *req.Index)
 	case "POST /api/docs/{id}/approve":
+		event = "doc.approved"
 		var req struct {
 			ParentID *string `json:"parentId"`
 		}
@@ -79,16 +89,20 @@ func (a api) action(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(fields) == 0 {
-			d, err = a.store.Approve(id, tag)
+			d, err = a.store.ApproveAs(actor, id, tag)
 		} else {
-			d, err = a.store.Approve(id, tag, req.ParentID)
+			d, err = a.store.ApproveAs(actor, id, tag, req.ParentID)
 		}
 	case "POST /api/docs/{id}/archive":
+		event = "doc.archived"
 		if _, ok := strict(data, &struct{}{}); !ok {
 			fail(w, 400, "归档参数无效")
 			return
 		}
-		d, err = a.store.Archive(id, tag)
+		d, err = a.store.ArchiveAs(actor, id, tag)
+	}
+	if err == nil {
+		a.publish(r, event, d)
 	}
 	respond(w, d, err)
 }

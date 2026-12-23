@@ -1,0 +1,29 @@
+.tokens { font-size: var(--small); }
+.tokens form > label { display: grid; gap: 6px; }
+.tokens input:not([type="radio"]) {
+  width: min(100%, 360px);
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 16px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.scopes { display: flex; flex-wrap: wrap; column-gap: var(--space); margin: 8px 0; }
+.scopes label { display: flex; align-items: center; min-height: 36px; cursor: pointer; }
+.scopes input { margin: 0 5px 0 0; accent-color: var(--accent); }
+.tokens button { color: var(--accent); }
+.tokens .create { padding: 0 var(--space); border: 1px solid var(--accent); }
+.tokens .create:disabled { border-color: var(--line); color: var(--muted); }
+.tokens p, .tokens li span { color: var(--muted); }
+.secret { margin-block: var(--space); background: var(--tint); padding: var(--space); }
+.secret code { display: block; user-select: all; margin-top: 12px; overflow-wrap: anywhere; }
+.secret p span { white-space: nowrap; }
+.secret button { text-decoration: underline; text-underline-offset: 4px; }
+.tokens ul { padding: 0; list-style: none; }
+.tokens li { padding-block: var(--space); border-top: 1px solid var(--line); }
+.tokens li strong { font-size: 16px; margin-right: 8px; }
+.tokens li p { margin: 2px 0; }
+@media (width < 480px) {
+  .scopes { column-gap: 10px; }
+  .scopes label { min-height: 44px; }
+}

@@ -17,12 +17,13 @@ export const extensions = [
   UniqueID.configure({ types: ['paragraph'], attributeName: 'id' }),
 ]
 
-export function loadEditor(editor: Editor, content: JSONContent) {
+export function loadEditor(editor: Editor, content: JSONContent, navigate: boolean) {
   const { schema, plugins } = editor.state
   // 文档切换须同时清空上篇文稿的历史与插件状态。
   const doc = schema.nodeFromJSON(content)
   doc.check()
   editor.view.updateState(EditorState.create({ doc, plugins }))
+  if (!navigate) return
   editor.commands.focus('start', { scrollIntoView: false })
   window.scrollTo(0, 0)
 }

@@ -109,7 +109,7 @@ export function Navigation({ session, state, reading, children }: Props & { chil
       <header className={styles.header} data-scrolled={scrolled}>
         {!expanded && <DirectoryToggle button={button} expanded={false} toggle={toggle} />}
         <Breadcrumb session={session} state={state} />
-        {editing && <div role="status">{status === '保存失败'
+        {editing && <div role="status">{state.authExpired && status !== '已保存' ? '未保存更改' : status === '保存失败'
           ? <button onClick={() => session.save()}>保存失败，重试</button>
           : pending ? '待确认' : status}</div>}
         {editing && !memo && !pending && <ModeSwitch reading={reading} />}

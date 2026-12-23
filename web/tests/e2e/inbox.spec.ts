@@ -73,8 +73,6 @@ test('Refresh proposal status and retain actual placement after approval in anot
     headers: { 'If-Match': version }, data: { parentId: null },
   })
   expect(response.ok()).toBe(true)
-  await page.getByRole('button', { name: '确认放入' }).click()
-  await expect(page.getByText('目录已在其他页面更新，已刷新最新结构')).toBeVisible()
   await expect(row(page, 'ai-inbox-1')).toHaveAttribute('data-depth', '1')
   await expect(body(page)).toHaveAttribute('contenteditable', 'true')
   await expect(page.getByRole('button', { name: '确认放入' })).toHaveCount(0)
@@ -87,7 +85,6 @@ test('Remove proposals archived elsewhere from the stale queue without changing 
   expect(response.ok()).toBe(true)
   const editor = await body(page).elementHandle()
   await viewButton(page, '审稿箱').click()
-  await page.getByRole('heading', { name: proposal }).click()
   await expect(viewButton(page, '审稿箱')).toHaveText('审稿箱')
   await expect(page.getByText('当前没有待审文稿')).toBeVisible()
   expect(await editor!.evaluate(el => el.isConnected)).toBe(true)

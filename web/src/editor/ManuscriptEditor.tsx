@@ -27,19 +27,20 @@ export function useManuscript(session: WritingSession, state: Props['state']) {
     ...options,
     onUpdate: ({ editor }) => session.change({ humanDoc: editor.getJSON() }),
   })
-  const loaded = useRef(state.load)
+  const loaded = useRef({ load: state.load, id: state.source.docId })
   const visible = state.view === 'doc'
   const wasVisible = useRef(visible)
   useLayoutEffect(() => {
     const returning = !wasVisible.current && visible
     wasVisible.current = visible
-    if (loaded.current !== state.load) {
-      loaded.current = state.load
-      loadEditor(editor, session.get().draft.humanDoc)
+    if (loaded.current.load !== state.load) {
+      const navigate = visible && loaded.current.id !== state.source.docId
+      loaded.current = { load: state.load, id: state.source.docId }
+      loadEditor(editor, session.get().draft.humanDoc, navigate)
     } else if (visible && (editor.isEmpty || returning)) {
       editor.view.focus()
     }
-  }, [editor, session, state.load, visible])
+  }, [editor, session, state.load, state.source.docId, visible])
 
   return editor
 }
@@ -62,7 +63,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
   }, [])
   const { mode, select } = reading
   const hidden = mode === 'ai-only'
-  const editable = canEdit(mode) && state.source.reviewStatus !== 'pending'
+  const editable = canEdit(mode) && !['pending', 'archived'].includes(state.source.reviewStatus)
   const memo = state.source.kind === 'memo'
   const { runs } = state.source
   const unlinked = useEditorState({ editor, selector: ({ editor }) => unlinkedCount(editor) })

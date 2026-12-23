@@ -54,7 +54,7 @@ test('Move the tree toggle between headers and keep drawer shortcuts independent
   await settings(page).click()
   await expect(path(page)).toHaveText('设置')
   await singleToggle(page, false)
-  await expect(page.getByRole('heading', { name: 'MCP 与访问令牌' })).toBeInViewport()
+  await expect(page.getByRole('heading', { name: '访问令牌与 CLI 接入' })).toBeInViewport()
   await capture(page, 'mobile-settings-375')
   await page.setViewportSize({ width: 768, height: 375 })
   await toggle(page).click()
@@ -65,17 +65,17 @@ test('Move the tree toggle between headers and keep drawer shortcuts independent
   await singleToggle(page, true)
 })
 
-test('Keep the tree in settings, apply preferences immediately, restore them on restart, and show MCP plans only', async ({ page }) => {
+test('Keep the tree in settings, apply preferences immediately, restore them on restart, and show token settings', async ({ page }) => {
   await settings(page).click()
   await expect(path(page)).toHaveText('设置')
   await expect(tree(page).getByRole('link')).toHaveCount(4)
-  await expect(page.getByRole('main')).toContainText('未启用 MCP')
-  await expect(page.getByRole('main')).toContainText('M1b')
+  await expect(page.getByLabel('令牌名称')).toBeVisible()
+  await expect(page.getByRole('button', { name: '创建令牌' })).toBeVisible()
   const radio = (name: string) => page.getByRole('radio', { name })
   await expect(radio('跟随系统')).toBeChecked()
   const root = page.locator('html')
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['主题外观', 'MCP 与访问令牌'])
-  await expect(page.getByRole('radiogroup')).toHaveCount(1)
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['主题外观', '访问令牌与 CLI 接入'])
+  await expect(page.getByRole('radiogroup')).toHaveCount(2)
   await expect(page.getByRole('main')).not.toContainText(/聚焦效果|虚化|淡化/)
   await captureReview(page, 'settings-clean-1440')
   for (const [theme, label] of [['light', '浅色'], ['dark', '深色']] as const) {
