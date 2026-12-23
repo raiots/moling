@@ -12,6 +12,13 @@ function blocks(editor: Editor) {
   })
 }
 
+function layoutTop(node: HTMLElement) {
+  const page = node.closest('article, section')
+  const transform = page && getComputedStyle(page).transform
+  const shift = transform && transform !== 'none' ? new DOMMatrix(transform).m42 : 0
+  return node.getBoundingClientRect().top - shift
+}
+
 export function rememberPosition(editor: Editor) {
   const { selection } = editor.state
   const rows = blocks(editor)
@@ -23,17 +30,21 @@ export function rememberPosition(editor: Editor) {
   const id = selection.$head.depth && selection.$head.node(1).attrs.id
   const cursor = id && rows.find(row => row.id === id && !row.group)
   const anchor = cursor && visible(cursor) ? cursor : rows.find(visible)
-  const y = anchor?.node.getBoundingClientRect().top
+  const y = anchor && layoutTop(anchor.node)
   const order = new Map<string, number>()
   for (const node of editor.view.dom.children) {
     const id = node.getAttribute('data-id')
     if (id) order.set(id, order.size)
   }
-  return () => {
-    if (!selection.eq(editor.state.selection) && selection.$from.doc === editor.state.doc) {
+  return (restoreSelection = true) => {
+    if (restoreSelection && !selection.eq(editor.state.selection) && selection.$from.doc === editor.state.doc) {
       editor.view.dispatch(editor.state.tr.setSelection(selection).setMeta('addToHistory', false))
     }
     if (!anchor || y === undefined) return
+    if (anchor.node.isConnected && !anchor.node.closest('[hidden]')) {
+      window.scrollBy(0, layoutTop(anchor.node) - y)
+      return
+    }
     const targets = blocks(editor)
     let target = targets.find(row => row.node === anchor.node || (anchor.group && row.group === anchor.group))
     if (!target && anchor.id) {
@@ -50,6 +61,6 @@ export function rememberPosition(editor: Editor) {
         if (!distance) break
       }
     }
-    if (target) window.scrollBy(0, target.node.getBoundingClientRect().top - y)
+    if (target) window.scrollBy(0, layoutTop(target.node) - y)
   }
 }

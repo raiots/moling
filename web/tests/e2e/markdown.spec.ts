@@ -16,6 +16,12 @@ test('Go 校验与前端派生的 Markdown 一致，拒绝空值及篡改并保�
       { type: 'hardBreak' },
       { type: 'text', text: '`示例`', marks: [{ type: 'code' }] },
     ] },
+    { type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'inlineMath', attrs: { latex: 'x^2' } }] }] },
+    { type: 'heading', attrs: { level: 2 }, content: [{ type: 'inlineMath', attrs: { latex: 'y' } }] },
+    { type: 'bulletList', content: [{ type: 'listItem', content: [
+      { type: 'paragraph', content: [{ type: 'inlineMath', attrs: { latex: 'z' } }] },
+      { type: 'blockMath', attrs: { latex: 'x^2 + y^2 = z^2' } },
+    ] }] },
     { type: 'codeBlock', attrs: { language: 'go`\r\n' }, content: [{ type: 'text', text: '```' }] },
   ] } })
   for (const humanMarkdown of ['', '篡改']) {

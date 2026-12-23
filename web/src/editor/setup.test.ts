@@ -110,3 +110,20 @@ test('五种模式仅更新视图，保持版本、正文、选区、撤销和�
   expect(editor.getJSON()).toEqual(sample.humanDoc)
   expect(pairs()).toEqual(original)
 })
+
+test('收起期间润色立即隐藏并退出交互，清理后保持正文与撤销记录', () => {
+  editor.commands.insertContent('测试')
+  const { doc, selection } = editor.state
+  const depth = undoDepth(editor.state)
+  const original = editor.view.dom.querySelector<HTMLElement>('[data-ai-widget]')!
+  expect(original.getAttribute('aria-label')).toBe('AI 润色')
+  expect(original.textContent).not.toMatch(/^AI/)
+  updateReview(editor, { mode: 'human-only', peek: false, runs: sample.runs as Run[], closing: true })
+  expect(original.inert).toBe(true)
+  expect(original.getAttribute('aria-hidden')).toBe('true')
+  switchMode('human-only')
+  expect(pairs()).toEqual([])
+  expect(editor.state.doc).toBe(doc)
+  expect(editor.state.selection.eq(selection)).toBe(true)
+  expect(undoDepth(editor.state)).toBe(depth)
+})

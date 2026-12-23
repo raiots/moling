@@ -3,6 +3,7 @@ import { posToDOMRect, type Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
 import { TextSelection, type Selection } from '@tiptap/pm/state'
 import { isSafeHref } from '../domain/links'
+import { convertSelection, selectedLatex } from './math/nodes'
 import styles from './Editor.module.css'
 
 function place(editor: Editor, bar: HTMLElement) {
@@ -137,6 +138,7 @@ export function SelectionToolbar({ editor, composing }: { editor: Editor; compos
     { label: '链接', icon: icon('M9 15l6-6M10 7l2-2a5 5 0 017 7l-2 2M14 17l-2 2a5 5 0 01-7-7l2-2'), run: () => setLink(true) },
     { label: '行内代码', icon: icon('M8 6l-6 6 6 6M16 6l6 6-6 6'), run: () => chain().toggleCode().run() },
   ]
+  if (selectedLatex(selection)) actions.push({ label: '数学公式', icon: <span>∑</span>, run: () => convertSelection(editor) })
   return <div className={styles.toolbar} ref={bar} role="toolbar" aria-label="文本格式">
     {link ? <LinkField editor={editor} close={() => setLink(false)} /> :
       actions.map(({ label, icon, run }, i) => <button key={label} title={label} aria-label={label}

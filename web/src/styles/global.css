@@ -17,6 +17,11 @@
   --margin: 48px;
   --space: 16px;
   --duration: 150ms;
+  --motion-mode: 280ms;
+  --motion-open: 300ms;
+  --motion-close: 260ms;
+  --motion-page: 240ms;
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
   --tint: color-mix(in srgb, var(--accent) 9%, var(--paper));
 }
 
@@ -41,7 +46,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --duration: 0ms; }
+  :root {
+    --duration: 0ms;
+    --motion-mode: 0ms;
+    --motion-open: 0ms;
+    --motion-close: 0ms;
+    --motion-page: 0ms;
+  }
 }
 
 * { box-sizing: border-box; }

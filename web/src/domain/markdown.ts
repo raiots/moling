@@ -44,6 +44,7 @@ function inline(nodes: JSONContent[], depth: number): string {
     const node = nodes[i++]!
     const mark = node.marks?.[depth]
     if (node.type === 'hardBreak') result += '  \n'
+    else if (node.type === 'inlineMath') result += '$' + node.attrs?.latex + '$'
     else if (!mark) result += escapeText(node.text ?? '')
     else if (mark.type === 'code') result += wrap(mark, node.text ?? '')
     else {
@@ -61,6 +62,7 @@ function block({ type, attrs, content = [] }: JSONContent): string {
   switch (type) {
     case 'heading': return '#'.repeat(attrs?.level ?? 1) + ' ' + inline(withoutOrigins(content), 0)
     case 'paragraph': return inline(withoutOrigins(content), 0)
+    case 'blockMath': return '$$\n' + attrs?.latex + '\n$$'
     case 'horizontalRule': return '---'
     case 'codeBlock': {
       const code = content.map(n => n.text).join('')

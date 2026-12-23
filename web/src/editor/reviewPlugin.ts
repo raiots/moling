@@ -4,9 +4,9 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Run } from '../domain/document'
 import { canEdit, projectAiOnly, type Mode, type PolishOutput } from '../domain/review'
-import { polishBlock } from '../review/polishBlock'
+import { renderPolish } from '../review/polishBlock'
 
-type Settings = { mode: Mode; runs: Run[]; peek: boolean }
+type Settings = { mode: Mode; runs: Run[]; peek: boolean; closing?: boolean }
 type State = Settings & { decorations: DecorationSet; unlinked: number }
 const key = new PluginKey<State>('polish')
 
@@ -18,7 +18,8 @@ function hidePolish(block: HTMLElement, hidden: boolean) {
 
 function widget(at: number, output: PolishOutput, hidden: boolean) {
   return Decoration.widget(at, () => {
-    const block = polishBlock(output)
+    const block = document.createElement('div')
+    renderPolish(block, output)
     block.dataset.aiWidget = 'true'
     block.contentEditable = 'false'
     hidePolish(block, hidden)
@@ -31,8 +32,8 @@ function widget(at: number, output: PolishOutput, hidden: boolean) {
   })
 }
 
-function decorate(doc: Node, { mode, runs, peek }: Settings) {
-  if (mode === 'human-only' || mode === 'ai-only') return { decorations: DecorationSet.empty, unlinked: 0 }
+function decorate(doc: Node, { mode, runs, peek, closing }: Settings) {
+  if (mode === 'human-only' && !closing || mode === 'ai-only') return { decorations: DecorationSet.empty, unlinked: 0 }
   let unlinked = 0
   const decorations: Decoration[] = []
   const ends = new Map<string, number>()
@@ -46,7 +47,7 @@ function decorate(doc: Node, { mode, runs, peek }: Settings) {
   if (runs.length) {
     for (const output of projectAiOnly(doc.toJSON(), runs)) {
       const end = output.sourceId && ends.get(output.sourceId)
-      if (end) decorations.push(widget(end, output, mode === 'focus-human' && !peek))
+      if (end) decorations.push(widget(end, output, !!closing || mode === 'focus-human' && !peek))
       else unlinked++
     }
   }
@@ -78,7 +79,7 @@ export const ReviewPlugin = Extension.create({
 export function updateReview(editor: Editor, settings: Settings) {
   editor.view.dispatch(editor.state.tr.setMeta(key, settings).setMeta('addToHistory', false))
   // 透视时复用装饰节点，保留过渡动画与旧版展开状态。
-  const hidden = settings.mode === 'focus-human' && !settings.peek
+  const hidden = settings.closing || settings.mode === 'focus-human' && !settings.peek
   editor.view.dom.querySelectorAll<HTMLElement>('[data-ai-widget]').forEach(block => hidePolish(block, hidden))
 }
 

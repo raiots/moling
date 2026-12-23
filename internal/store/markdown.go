@@ -23,6 +23,8 @@ func (n node) markdown() string {
 		return inline(withoutOrigins(n.Content), 0)
 	case "heading":
 		return strings.Repeat("#", int(n.Attrs["level"].(float64))) + " " + inline(withoutOrigins(n.Content), 0)
+	case "blockMath":
+		return "$$\n" + n.Attrs["latex"].(string) + "\n$$"
 	case "horizontalRule":
 		return "---"
 	case "codeBlock":
@@ -68,6 +70,8 @@ func inline(nodes []node, depth int) string {
 		start := i
 		i++
 		switch {
+		case first.Type == "inlineMath":
+			result.WriteString("$" + first.Attrs["latex"].(string) + "$")
 		case first.Type == "hardBreak":
 			result.WriteString("  \n")
 		case depth >= len(first.Marks):

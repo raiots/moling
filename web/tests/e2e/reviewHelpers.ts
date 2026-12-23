@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import { menu, title } from './helpers'
 import sample from '../../../fixtures/sample.json' with { type: 'json' }
@@ -20,5 +21,10 @@ export async function openSample(page: Page) {
 export async function capture(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.screenshot({ path: '../bin/04-verify/' + name + '.png', animations: 'disabled' })
+  const folder = name.startsWith('math-') ? '05-review' : '04-verify'
+  const png = await page.screenshot({ path: '../bin/' + folder + '/' + name + '.png', animations: 'disabled' })
+  if (['compare-1440', 'dark-compare-768', 'focus-375', 'focus-ai-1440', 'ai-only-1440', 'stale-compare-375'].includes(name)) {
+    await mkdir('../bin/05-review', { recursive: true })
+    await writeFile('../bin/05-review/' + name + '.png', png)
+  }
 }

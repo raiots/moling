@@ -12,6 +12,10 @@ import (
 func paragraphDigest(content []node) string {
 	tokens := make([]any, 0, len(content))
 	for _, child := range withoutOrigins(content) {
+		if child.Type == "inlineMath" {
+			tokens = append(tokens, []any{"inlineMath", child.Attrs["latex"]})
+			continue
+		}
 		if child.Type == "hardBreak" {
 			tokens = append(tokens, []string{"hardBreak"})
 			continue

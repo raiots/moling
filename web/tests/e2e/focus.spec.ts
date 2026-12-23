@@ -73,7 +73,7 @@ test('三种宽度下的对照与聚焦，按住、移出和取消，减少动�
   }
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(page.locator('[data-group-id=g1]')).toHaveCSS('opacity', '0.24')
-  await expect(page.locator('[data-group-id=g1]')).toHaveCSS('transition-duration', /^0s(, 0s)?$/)
+  await expect(page.locator('[data-group-id=g1]')).toHaveCSS('transition-duration', /^0s(, 0s)*$/)
 })
 
 test('长文跨视图保留可见光标段落及相对页顶的偏移', async ({ page }) => {
@@ -93,6 +93,11 @@ test('长文跨视图保留可见光标段落及相对页顶的偏移', async ({
   for (const name of ['只看我', '聚焦我', '聚焦 AI', '对照', '只看 AI', '对照']) {
     await switchMode(page, name)
     if (name !== '只看 AI') await expect.poll(async () => Math.abs(await top() - before)).toBeLessThan(2)
+  }
+  for (const name of ['只看我', '对照', '只看 AI', '聚焦我']) {
+    await switchMode(page, name)
+    await page.locator('main').evaluate(node => Promise.allSettled(node.getAnimations({ subtree: true }).map(a => a.finished)))
+    if (name !== '只看 AI') expect(Math.abs(await top() - before)).toBeLessThan(2)
   }
 })
 

@@ -30,51 +30,39 @@
 
 .polish {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 12px;
-  border-left: 1px solid color-mix(in srgb, var(--accent) 56%, var(--paper));
-  padding-left: 14px;
+  grid-template-rows: 1fr;
   margin-bottom: 1.65em;
   white-space: pre-wrap;
+  color: var(--ink);
 }
-.polish[data-ai-widget] {
-  user-select: none;
-  -webkit-user-select: none;
-}
-.manuscript p:has(+ [data-ai-widget]) { margin-bottom: 0.35em; }
-.manuscript:has(+ .source) :global(.ProseMirror) { min-height: auto; }
-.label {
-  font: var(--weight) 12px / calc(var(--body) * var(--leading)) var(--controls);
-  color: var(--accent);
-  letter-spacing: 0.05em;
-}
-.note, .source, .empty {
-  color: var(--muted);
-  font: var(--small) / 1.65 var(--controls);
-}
-.note {
-  grid-column: 2;
-  font-size: 13px;
-}
-.note span { background: var(--tint); padding: 2px 6px; border-radius: 3px; }
-.note button, .empty button { margin-left: 4px; color: var(--accent); }
-.note div { font: 16px / var(--leading) var(--reading); }
-.source { margin-top: 3.5em; font-size: 13px; user-select: none; }
-.outputs h1 { margin: 0 0 28px; font: var(--weight) var(--title) / 1.5 var(--reading); letter-spacing: 0.02em; }
+.inner { min-width: 0; min-height: 0; overflow: hidden; }
 .manuscript {
   --obscure: blur(3px);
-  --opacity: 1;
+  --opacity: 0.56;
+  --fold: var(--motion-open);
+  --focus: filter var(--motion-mode) var(--ease-editorial),
+    opacity var(--motion-mode) var(--ease-editorial), color var(--motion-mode) var(--ease-editorial);
 }
+.manuscript :global(.ProseMirror) > :not(.polish) {
+  transition: var(--focus), margin-bottom var(--motion-mode) var(--ease-editorial);
+}
+.manuscript .polish {
+  user-select: none;
+  -webkit-user-select: none;
+  transition: var(--focus), grid-template-rows var(--fold) var(--ease-editorial),
+    margin-bottom var(--fold) var(--ease-editorial), transform var(--fold) var(--ease-editorial);
+}
+.manuscript[data-mode="compare"] .polish, .manuscript[data-peek="true"] .polish {
+  opacity: 0.68;
+}
+.manuscript:not([data-mode="human-only"]) p:has(+ [data-ai-widget]) { margin-bottom: 0.35em; }
+.manuscript:has(+ .source) :global(.ProseMirror) { min-height: auto; }
 :global([data-focus-effect="dim"]) .manuscript {
   --obscure: none;
   --opacity: 0.24;
 }
 @media (prefers-reduced-motion: reduce) {
   .manuscript { --obscure: none; --opacity: 0.24; }
-}
-.manuscript[data-mode="focus-human"] .polish,
-.manuscript[data-mode="focus-ai"] :global(.ProseMirror) > :not(.polish) {
-  transition: filter var(--duration) ease, opacity var(--duration) ease;
 }
 .manuscript :global(.ProseMirror) > [aria-hidden="true"] {
   filter: var(--obscure);
@@ -83,3 +71,32 @@
 }
 .manuscript[data-mode="focus-ai"] :global(.ProseMirror) { cursor: text; }
 .manuscript [aria-hidden="true"] a { interactivity: inert; pointer-events: none; }
+.manuscript[data-mode="human-only"] { --fold: var(--motion-close); }
+.manuscript[data-mode="human-only"] .polish[data-ai-widget],
+.manuscript[data-opening] .polish[data-ai-widget] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  margin-bottom: 0;
+  filter: none;
+}
+.manuscript[data-opening] .polish[data-ai-widget] { transform: translateY(-6px); }
+.note, .source, .empty {
+  color: var(--muted);
+  font: var(--small) / 1.65 var(--controls);
+}
+.note { font-size: 13px; }
+.manuscript[data-mode="compare"] .note, .manuscript[data-mode="compare"] .note button { color: var(--ink); }
+.note button { color: var(--accent); padding: 0 3px; }
+.note button:focus-visible { outline-offset: -2px; }
+.empty button { margin-left: 4px; color: var(--accent); }
+.note div { font: 16px / var(--leading) var(--reading); }
+.source { margin-top: 3.5em; font-size: 13px; user-select: none; }
+.outputs .polish { margin-bottom: var(--paragraph); }
+.outputs h1 { margin: 0 0 28px; font: var(--weight) var(--title) / 1.5 var(--reading); letter-spacing: 0.02em; }
+@keyframes appear {
+  from { opacity: 0; transform: translateY(4px); }
+}
+.outputs, .manuscript[data-returning] {
+  animation: appear var(--motion-page) var(--ease-editorial);
+}

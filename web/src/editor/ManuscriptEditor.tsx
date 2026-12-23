@@ -90,7 +90,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
         if (mode !== 'focus-ai' || (event.target as Element).closest('[data-ai-widget]')) return
         select('compare', { left: event.clientX, top: event.clientY })
       }} onKeyDownCapture={event => {
-        if (!editable) return
+        if (!editable || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
         const { empty, from } = editor.state.selection
         if (event.key === 'ArrowUp' && empty && from === 1 && !event.shiftKey &&
           !event.nativeEvent.isComposing && !state.composing) {

@@ -48,6 +48,8 @@ func (n node) block(ids map[string]bool, top bool) bool {
 		return false
 	}
 	switch n.Type {
+	case "blockMath":
+		return n.formula()
 	case "horizontalRule":
 		return len(n.Content) == 0 && len(n.Attrs) == 0
 	case "heading":
@@ -145,7 +147,16 @@ func safeHref(href string) bool {
 	return i == -1 || href[i] != ':'
 }
 
+func (n node) formula() bool {
+	latex, ok := n.Attrs["latex"].(string)
+	return ok && len(n.Attrs) == 1 && len(latex) <= 16384 && strings.Trim(latex, whitespace) != "" &&
+		n.Text == nil && n.Content == nil && len(n.Marks) == 0
+}
+
 func (n node) inline(code bool) bool {
+	if n.Type == "inlineMath" {
+		return !code && n.formula()
+	}
 	if n.Content != nil || len(n.Attrs) != 0 || code && len(n.Marks) > 0 {
 		return false
 	}

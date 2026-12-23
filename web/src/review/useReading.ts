@@ -17,8 +17,9 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
   const mode = choice?.storageKey === storageKey ? choice.mode : readingMode(saved, source.runs)
   const focused = mode === 'focus-human' || mode === 'focus-ai'
   const { peek, setPeek } = usePeek(focused && !composing)
-  const restore = useRef<(() => void) | null>(null)
-  const manuscript = useRef<{ load: number; top: number; position: () => void } | null>(null)
+  const restore = useRef<(() => ReturnType<typeof rememberPosition>) | null>(null)
+  const previous = useRef({ mode, load })
+  const manuscript = useRef<{ load: number; top: number; position: ReturnType<typeof rememberPosition> } | null>(null)
   const pending = useRef<Mode | null>(null)
 
   function select(next: Mode, point?: Point) {
@@ -33,12 +34,13 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
     restore.current = () => {
       position()
       manuscript.current = next === 'ai-only' ? { load, top: scrollY, position } : null
-      if (!canEdit(next)) return
+      if (!canEdit(next)) return position
       if (point) {
         const hit = editor.view.posAtCoords(point)
         if (hit) editor.commands.setTextSelection(hit.pos)
       }
       editor.view.focus()
+      return position
     }
     setPeek(false)
     localStorage.setItem(storageKey, next)
@@ -52,9 +54,50 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
   }
 
   useLayoutEffect(() => {
-    updateReview(editor, { mode, runs: source.runs, peek })
-    restore.current?.()
+    const from = previous.current.load === load ? previous.current.mode : mode
+    previous.current = { mode, load }
+    const article = editor.view.dom.closest('article')!
+    const opening = from === 'human-only' && !mode.endsWith('-only')
+    const closing = mode === 'human-only' && !!article.querySelector('[data-ai-widget]') &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
+    article.toggleAttribute('data-returning', from === 'ai-only' && mode !== from)
+    article.toggleAttribute('data-opening', opening)
+    const settings = { mode, runs: source.runs, peek }
+    updateReview(editor, { ...settings, closing })
+    if (opening) {
+      void article.offsetHeight
+      article.removeAttribute('data-opening')
+    }
+    const position = restore.current?.()
     restore.current = null
+    if (!position && !closing) return
+    const transitions = article.getAnimations({ subtree: true }).filter(animation =>
+      animation instanceof CSSTransition && ['margin-bottom', 'grid-template-rows'].includes(animation.transitionProperty))
+    if (!transitions.length && !closing) return
+    const controller = new AbortController()
+    let tracking = !!position && scrollY > 0
+    let frame = 0
+    function track() {
+      if (!tracking || controller.signal.aborted) return
+      position?.(false)
+      frame = requestAnimationFrame(track)
+    }
+    for (const event of ['wheel', 'touchmove']) {
+      window.addEventListener(event, () => { tracking = false }, { signal: controller.signal })
+    }
+    article.addEventListener('pointerdown', () => { tracking = false }, { signal: controller.signal })
+    article.addEventListener('keydown', () => { tracking = false }, { signal: controller.signal })
+    track()
+    void Promise.allSettled(transitions.map(animation => animation.finished)).then(() => {
+      if (controller.signal.aborted) return
+      if (closing && !editor.isDestroyed) updateReview(editor, settings)
+      if (tracking) position?.(false)
+      controller.abort()
+    })
+    return () => {
+      controller.abort()
+      cancelAnimationFrame(frame)
+    }
   }, [editor, load, mode, source.runs, peek])
 
   return { mode, select, focused, peek, setPeek, endComposition }

@@ -6,6 +6,7 @@ import { sha256Hex } from './sha256'
 export function canonicalParagraph(node: JSONContent): string {
   if (node.type !== 'paragraph') throw new Error('仅支持普通段落')
   const content = withoutOrigins(node.content ?? []).map(child => {
+    if (child.type === 'inlineMath') return ['inlineMath', child.attrs?.latex]
     if (child.type === 'hardBreak') return ['hardBreak']
     if (child.type !== 'text' || !child.text) throw new Error('段落内容无效')
     const marks = (child.marks ?? []).map(mark =>

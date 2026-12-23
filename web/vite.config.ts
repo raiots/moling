@@ -12,6 +12,7 @@ export default defineConfig({
           groups: [
             { name: 'prosemirror', test: /node_modules\/prosemirror-/ },
             { name: 'tiptap', test: /node_modules\/@tiptap\// },
+            { name: 'katex', test: /node_modules\/katex\// },
           ],
         },
       },

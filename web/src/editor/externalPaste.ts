@@ -44,6 +44,7 @@ export const ExternalPaste = Mark.create({
           const fragment = sanitizePaste(html)
           internal = !!fragment.querySelector(`[data-moling-copy="${session}"]`)
           if (!internal) fragment.querySelectorAll('[data-origin]').forEach(el => el.removeAttribute('data-origin'))
+          if (!internal) fragment.querySelectorAll('[data-math]').forEach(el => el.removeAttribute('data-math'))
           return fragment.innerHTML
         },
         transformPasted(slice, view) {

@@ -1,26 +1,27 @@
 import type { PolishOutput } from '../domain/review'
 import styles from './Review.module.css'
 
-export function polishBlock(output: PolishOutput) {
-  const block = document.createElement('div')
+export function renderPolish(block: HTMLDivElement, output: PolishOutput) {
   block.className = styles.polish!
   block.dataset.groupId = output.groupId
   block.dataset.outputId = output.id
   if (output.sourceId) block.dataset.sourceId = output.sourceId
-  const label = document.createElement('span')
-  label.className = styles.label!
-  label.textContent = 'AI'
+  block.setAttribute('role', 'group')
+  block.setAttribute('aria-label', 'AI 润色')
+  const inner = document.createElement('div')
+  inner.className = styles.inner!
   const text = document.createElement('div')
   text.textContent = output.text
-  block.append(label, text)
-  if (output.status === 'fresh') return block
+  inner.append(text)
+  block.append(inner)
+  if (output.status === 'fresh') return
 
   const note = document.createElement('div')
   note.className = styles.note!
-  block.append(note)
+  inner.append(note)
   if (output.status !== 'stale') {
     note.textContent = '待重新关联'
-    return block
+    return
   }
 
   const badge = document.createElement('span')
@@ -36,6 +37,5 @@ export function polishBlock(output: PolishOutput) {
   }
   expand(false)
   button.onclick = () => expand(!!old.hidden)
-  note.append(badge, button, old)
-  return block
+  note.append(badge, ' · ', button, old)
 }

@@ -50,8 +50,8 @@ test('两种聚焦保留节点，浮钮位于右下角，空格与回车按住�
     const hidden = page.locator(mode === '聚焦我' ? '[data-group-id=g1]' : '[data-id=p1]')
     const original = await hidden.elementHandle()
     await expect(hidden).toHaveCSS('filter', 'blur(3px)')
-    await expect(hidden).toHaveCSS('transition-property', 'filter, opacity')
-    await expect(hidden).toHaveCSS('transition-duration', '0.15s, 0.15s')
+    await expect(hidden).toHaveCSS('transition-property', /^filter, opacity, color/)
+    await expect(hidden).toHaveCSS('transition-duration', /^0.28s, 0.28s, 0.28s/)
     await expect(hold).toHaveCSS('position', 'fixed')
     await expect(page.getByRole('banner').getByText('按住对照')).toHaveCount(0)
     const box = (await hold.boundingBox())!
