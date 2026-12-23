@@ -29,3 +29,10 @@ export const tree = (page: Page) => page.getByRole('navigation', { name: '文稿
 export const row = (page: Page, id: string) => tree(page).locator('[data-page="' + id + '"]')
 export const path = (page: Page) => page.getByLabel('文稿路径')
 export const proposal = '正则化载荷反演的常见约束'
+export const viewButton = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: '视图' }).getByRole('button', { name, exact: true })
+export async function previewProposal(page: Page) {
+  await viewButton(page, 'AI').click()
+  await page.getByRole('heading', { name: proposal }).click()
+  await expect(path(page)).toHaveText('AI / ' + proposal)
+}

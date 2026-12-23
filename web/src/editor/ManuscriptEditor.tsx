@@ -28,17 +28,18 @@ export function useManuscript(session: WritingSession, state: Props['state']) {
     onUpdate: ({ editor }) => session.change({ humanDoc: editor.getJSON() }),
   })
   const loaded = useRef(state.load)
-  const inTimeline = useRef(state.timeline)
+  const visible = state.view === 'doc'
+  const wasVisible = useRef(visible)
   useLayoutEffect(() => {
-    const returning = inTimeline.current && !state.timeline
-    inTimeline.current = state.timeline
+    const returning = !wasVisible.current && visible
+    wasVisible.current = visible
     if (loaded.current !== state.load) {
       loaded.current = state.load
       loadEditor(editor, session.get().draft.humanDoc)
-    } else if (!state.timeline && (editor.isEmpty || returning)) {
+    } else if (visible && (editor.isEmpty || returning)) {
       editor.view.focus()
     }
-  }, [editor, session, state.load, state.timeline])
+  }, [editor, session, state.load, visible])
 
   return editor
 }
@@ -66,7 +67,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
   const { runs } = state.source
   const unlinked = useEditorState({ editor, selector: ({ editor }) => unlinkedCount(editor) })
   useLayoutEffect(() => {
-    if (!title.current || state.timeline) return
+    if (!title.current || state.view !== 'doc') return
     const field = title.current
     function resize() {
       field.style.height = 'auto'
@@ -76,7 +77,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
     const observer = new ResizeObserver(resize)
     observer.observe(field.parentElement!)
     return () => observer.disconnect()
-  }, [state.draft.title, hidden, state.timeline, memo])
+  }, [state.draft.title, hidden, state.view, memo])
 
   return <>
     <article hidden={hidden} inert={hidden} aria-hidden={hidden || undefined}
@@ -108,7 +109,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
         }
       }} />
     </article>
-    {editable && !state.timeline && <SelectionToolbar editor={editor} composing={state.composing} />}
+    {editable && state.view === 'doc' && <SelectionToolbar editor={editor} composing={state.composing} />}
     {hidden && <AiOnlyView draft={state.draft} runs={runs} back={() => select('human-only')} />}
     {!hidden && mode !== 'human-only' && runs.length > 0 &&
       <ReviewSource runs={runs}>

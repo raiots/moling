@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { body, save, title } from './helpers'
-import { path, proposal, row, test, tree } from './treeFixture'
+import { path, previewProposal, proposal, row, test, tree, viewButton } from './treeFixture'
 
 test('折叠并展开三级目录，编辑父页面并新建子页', async ({ page }) => {
   const collapse = row(page, 'wing-modes').getByRole('button', { name: /收起/ })
@@ -73,7 +73,7 @@ test('成环与超深不发送移动请求，合法移动保留子树，版本�
 test('待审提案隔离，一键确认后编辑升级为人机协作', async ({ page }) => {
   await expect(tree(page).getByText(proposal)).toHaveCount(0)
   await row(page, 'sample').getByRole('button', { name: /收起/ }).click()
-  await page.getByText(proposal, { exact: true }).click()
+  await previewProposal(page)
   await expect(body(page)).toHaveAttribute('contenteditable', 'false')
   await expect(page.getByText(/AI 提案 · 建议放入/)).toBeVisible()
   await page.getByRole('button', { name: '确认放入' }).click()
@@ -130,7 +130,7 @@ test('拖到上下边缘重排，保留相邻活动稿的版本、引用与正�
   await expect(body(page)).toContainText('随记摘录')
 })
 
-test('新建一级文稿后可直接输入，收起收件箱后滚动长目录', async ({ page, request }) => {
+test('新建一级文稿后可直接输入，提案与长目录隔离并可滚动', async ({ page, request }) => {
   for (let i = 0; i < 24; i++) {
     const result = await request.post('/api/docs', { data: { kind: 'doc', title: '长文稿'.repeat(50) + i } })
     expect(result.ok()).toBe(true)
@@ -140,13 +140,21 @@ test('新建一级文稿后可直接输入，收起收件箱后滚动长目录',
   await expect(body(page)).toBeFocused()
   await page.keyboard.insertText('一级文稿正文')
   await save(page)
-  await page.getByText(/AI 收件箱 · 1/).click()
+  await expect(viewButton(page, 'AI')).toHaveText(/AI\s*1/)
   await expect(page.getByText(proposal)).toBeHidden()
-  const panel = page.getByRole('dialog')
-  await panel.hover()
+  const pages = tree(page)
+  await pages.hover()
   await page.mouse.wheel(0, 600)
-  await expect.poll(() => panel.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
-  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await expect.poll(() => pages.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  expect(await pages.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await expect(viewButton(page, 'AI')).toBeInViewport()
+  await viewButton(page, 'AI').click()
+  await page.getByRole('button', { name: '确认放入' }).click()
+  await expect(row(page, 'ai-inbox-1')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 })
+  await page.mouse.move(120, 500)
+  await page.mouse.wheel(0, -600)
+  await expect.poll(() => pages.evaluate(el => el.scrollTop)).toBe(0)
   await page.reload()
   await expect(body(page)).toHaveText('一级文稿正文')
 })

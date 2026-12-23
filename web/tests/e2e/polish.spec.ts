@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { body, downloadText, save, title } from './helpers'
-import { path, row, test, tree } from './treeFixture'
+import { path, row, test, tree, viewButton } from './treeFixture'
 import sample from '../../../fixtures/sample.json' with { type: 'json' }
 
 const directory = (page: Page) => page.getByRole('dialog', { name: '文稿目录' })
@@ -91,7 +91,7 @@ test('三级路径与缩进高亮，点击祖先回到示例，精简菜单仅�
 })
 
 test('深色时间流筛选菜单支持键盘，时间流隐藏导出', async ({ page }) => {
-  await page.getByRole('tab', { name: /随记/ }).click()
+  await viewButton(page, '随记').click()
   await expect(page.locator('article p button')).toHaveCount(2)
   await page.emulateMedia({ colorScheme: 'dark' })
   await capture(page, 'timeline-dark-1440')

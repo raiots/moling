@@ -17,7 +17,7 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
   const preferred = choice?.storageKey === storageKey ? choice.mode : readingMode(saved, source.runs)
   const mode = source.reviewStatus === 'pending' ? 'human-only' : preferred
   const focused = mode === 'focus-human' || mode === 'focus-ai'
-  const { peek, setPeek } = usePeek(focused && !composing)
+  const { peek, setPeek } = usePeek(state.view === 'doc' && focused && !composing)
   const restore = useRef<(() => ReturnType<typeof rememberPosition>) | null>(null)
   const previous = useRef({ mode, load })
   const manuscript = useRef<{ load: number; top: number; position: ReturnType<typeof rememberPosition> } | null>(null)

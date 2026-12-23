@@ -34,8 +34,8 @@ function Filter<T extends string>({ label, options, value, change }: FilterProps
 export function TimelineView({ session, state }: { session: WritingSession; state: State }) {
   const [draft, setDraft] = useState('')
   const [filter, setFilter] = useState(memoFilter)
-  const { library: { docs }, busy, timeline } = state
-  if (!timeline) return null
+  const { library: { docs }, busy, view } = state
+  if (view !== 'timeline') return null
   const tags = collectTags(docs, filter.kind)
   if (filter.tag && !tags.includes(filter.tag)) setFilter({ ...filter, tag: null })
   const items = filterTimeline(docs, filter)

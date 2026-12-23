@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import type { WritingSession } from '../data/session'
 import { lineage, pageTitle } from '../domain/tree'
+import { views } from './views'
 import { DirectoryPanel } from './DirectoryPanel'
 import { download } from './download'
 import styles from './App.module.css'
@@ -34,14 +35,14 @@ function Preference({ name, label, values }: { name: string; label: string; valu
 }
 
 function Breadcrumb({ session, state }: Pick<Props, 'session' | 'state'>) {
-  const { source, draft, timeline, library } = state
+  const { source, draft, view, library } = state
   const pending = source.reviewStatus === 'pending'
   const ancestors = lineage(library.docs, source.docId)?.slice(0, -1) ?? []
-  return <nav aria-label="文稿路径" className={styles.path} data-timeline={timeline || source.kind === 'memo'}>
-    {timeline ? <span aria-current="page">随记</span> : source.kind === 'memo'
-      ? <button onClick={() => session.showTimeline()}>随记</button>
+  return <nav aria-label="文稿路径" className={styles.path} data-compact={view !== 'doc' || source.kind === 'memo' || pending}>
+    {view !== 'doc' ? <span aria-current="page">{views[view].label}</span> : source.kind === 'memo'
+      ? <button onClick={() => session.show('timeline')}>随记</button>
       : <>
-        {pending && <span>AI 收件箱 / </span>}
+        {pending && <><button onClick={() => session.show('ai')}>AI</button><span aria-hidden> / </span></>}
         {ancestors.map(doc => <Fragment key={doc.docId}>
           <button title={pageTitle(doc)} onClick={() => session.open(doc.docId)}>{pageTitle(doc)}</button>
           <span aria-hidden> / </span>
@@ -63,7 +64,9 @@ export function Navigation({ session, state, reading, children }: Props & { chil
     window.addEventListener('scroll', update, { passive: true })
     return () => window.removeEventListener('scroll', update)
   }, [])
-  const { draft, source, status, timeline } = state
+  const { draft, source, status, view } = state
+  const editing = view === 'doc'
+  const notice = view === 'ai' ? '' : state.notice
   const { docs } = state.library
   const memo = source.kind === 'memo'
   const pending = source.reviewStatus === 'pending'
@@ -90,20 +93,31 @@ export function Navigation({ session, state, reading, children }: Props & { chil
   }, [])
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.code === 'Backslash' && !event.isComposing
-        && !directory.current?.querySelector('dialog:modal')) {
+      if (event.isComposing || session.get().composing || directory.current?.querySelector('dialog:modal')) return
+      const mod = event.ctrlKey || event.metaKey
+      if (mod && event.code === 'Backslash') {
         event.preventDefault()
         toggle()
+        return
       }
+      const target = event.target
+      const editing = target instanceof HTMLElement && target.isContentEditable
+      const slash = event.key === '/' && !mod && !editing && !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
+      const search = mod && event.code === 'KeyK' && (event.shiftKey || !editing)
+      if (event.altKey || (!search && !slash)) return
+      event.preventDefault()
+      if (directory.current?.matches(':modal')) directory.current.close()
+      if (session.get().view === 'search') document.querySelector<HTMLInputElement>('main input[type="search"]')?.focus()
+      else void session.show('search')
     }
     window.addEventListener('keydown', shortcut, true)
     return () => window.removeEventListener('keydown', shortcut, true)
-  }, [toggle])
+  }, [session, toggle])
 
   return <div className={styles.workspace} data-docked={desktop && docked}>
     <div className={styles.column} inert={desktop && !docked}>
-      <DirectoryPanel panel={directory} session={session} docs={docs} active={timeline ? '' : source.docId} memos={timeline || memo}
-        busy={state.busy} notice={state.notice} desktop={desktop} close={toggle} onDismiss={dismiss} />
+      <DirectoryPanel panel={directory} session={session} docs={docs} active={editing ? source.docId : ''} view={view}
+        busy={state.busy} notice={notice} desktop={desktop} close={toggle} onDismiss={dismiss} />
     </div>
     <div>
       <header className={styles.header} data-scrolled={scrolled}>
@@ -113,15 +127,15 @@ export function Navigation({ session, state, reading, children }: Props & { chil
           </svg>
         </button>
         <Breadcrumb session={session} state={state} />
-        {!timeline && <div role="status">{status === '保存失败'
+        {editing && <div role="status">{status === '保存失败'
           ? <button onClick={() => session.save()}>保存失败，重试</button>
           : pending ? '待确认' : status}</div>}
-        {!timeline && !memo && !pending && <ModeMenu reading={reading} />}
+        {editing && !memo && !pending && <ModeMenu reading={reading} />}
         <Menu.Root modal={false}>
           <Menu.Trigger aria-label="更多操作" className={styles.more}>⋯</Menu.Trigger>
           <Menu.Portal>
             <Menu.Content className={styles.menu + ' ' + styles.preferences} align="end" sideOffset={6} collisionPadding={8}>
-              {!timeline && !pending && <>
+              {editing && !pending && <>
                 <Menu.Item onSelect={() => download(draft)}>导出 Markdown</Menu.Item>
                 <Menu.Separator />
               </>}
@@ -131,7 +145,7 @@ export function Navigation({ session, state, reading, children }: Props & { chil
             </Menu.Content>
           </Menu.Portal>
         </Menu.Root>
-        {!expanded && state.notice && <div role="alert" className={styles.toast}>{state.notice}</div>}
+        {!expanded && notice && <div role="alert" className={styles.toast}>{notice}</div>}
       </header>
       {children}
     </div>

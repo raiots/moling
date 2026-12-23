@@ -42,7 +42,7 @@ function LinkField({ editor, close }: { editor: Editor; close: () => void }) {
     editor.view.focus()
     close()
   }}>
-    <input autoFocus aria-label="链接地址" placeholder="https://" value={value}
+    <input aria-label="链接地址" placeholder="https://" value={value}
       aria-invalid={!!invalid} onChange={event => setValue(event.target.value)} />
     <button disabled={!!invalid}>{invalid ? '地址无效' : href ? '应用' : '移除'}</button>
   </form>
@@ -68,6 +68,7 @@ export function SelectionToolbar({ editor, composing }: { editor: Editor; compos
   useLayoutEffect(() => {
     const node = bar.current
     if (!open || !node) return
+    if (link) node.querySelector('input')?.focus()
     function update() {
       if (!editor.isDestroyed && node) place(editor, node)
     }
@@ -103,7 +104,7 @@ export function SelectionToolbar({ editor, composing }: { editor: Editor; compos
         event.preventDefault()
         dismiss()
         editor.view.focus()
-      } else if (editor.view.hasFocus() && (event.ctrlKey || event.metaKey) && event.code === 'KeyK') {
+      } else if (editor.view.hasFocus() && !event.shiftKey && (event.ctrlKey || event.metaKey) && event.code === 'KeyK') {
         event.preventDefault()
         setLink(true)
       } else if (open && event.altKey && event.key === 'F10') {

@@ -9,7 +9,7 @@ import styles from './AiReview.module.css'
 
 export type AiReviewProps = {
   docs: Summary[]
-  busyId?: DocId | null
+  busy: boolean
   notice?: string
   onOpen: (id: DocId) => void
   onApprove: (doc: Summary, parentId?: DocId | null) => Promise<void> | void
@@ -47,7 +47,7 @@ function Proposal({ doc, targets, busy, onApprove, onArchive }: ProposalProps) {
   </>
 }
 
-export function AiReviewView({ docs, busyId, notice, onOpen, onApprove, onArchive }: AiReviewProps) {
+export function AiReviewView({ docs, busy, notice, onOpen, onApprove, onArchive }: AiReviewProps) {
   const [reviewing, setReviewing] = useState(true)
   const { pending, approved } = useMemo(() => partitionAiDocs(docs), [docs])
   const targets = useMemo(() => reviewTargets(docs), [docs])
@@ -67,7 +67,6 @@ export function AiReviewView({ docs, busyId, notice, onOpen, onApprove, onArchiv
       {reviewing ? '当前没有待确认的 AI 提案' : '当前没有 AI 与协作文稿'}
     </p>}
     {items.map(doc => {
-      const busy = busyId === doc.docId
       const date = reviewing ? doc.createdAt : doc.updatedAt
       return <article key={doc.docId} className={styles.entry} aria-busy={busy}>
         <a className={styles.open} href={'?doc=' + encodeURIComponent(doc.docId)} onClick={event => {

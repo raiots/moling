@@ -4,9 +4,10 @@ import { randomId } from '../domain/id'
 
 export type SaveStatus = '已保存' | '未保存更改' | '正在保存' | '保存失败' | '版本冲突'
 export type Draft = Manuscript & Pick<Snapshot, 'tags' | 'citations'>
+export type View = 'doc' | 'timeline' | 'search' | 'ai'
 export type State = {
   library: Library
-  timeline: boolean
+  view: View
   busy: boolean
   notice: string
   source: Snapshot
@@ -17,8 +18,8 @@ export type State = {
   load: number
 }
 
-export function initial(source: Snapshot, load: number): Omit<State, 'library' | 'busy' | 'notice'> {
+export function initial(source: Snapshot, load: number): Omit<State, 'library' | 'busy' | 'notice' | 'view'> {
   const humanDoc = editableDoc(source.humanDoc, randomId())
   const { title, tags, citations } = source
-  return { timeline: false, source, draft: { title, tags, citations, humanDoc }, status: '已保存', composing: false, error: '', load }
+  return { source, draft: { title, tags, citations, humanDoc }, status: '已保存', composing: false, error: '', load }
 }

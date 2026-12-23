@@ -119,4 +119,4 @@
   .sheet { margin-top: 68px; }
 }
 
-.path[data-timeline=true] { display: block; margin-right: auto; }
+.path[data-compact=true] { display: flex; margin-right: auto; }

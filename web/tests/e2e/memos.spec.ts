@@ -1,10 +1,10 @@
 import { expect, type Page } from '@playwright/test'
 import { body, save, title } from './helpers'
-import { path, proposal, row, test, tree } from './treeFixture'
+import { path, proposal, row, test, tree, viewButton } from './treeFixture'
 import type { Snapshot, Summary } from '../../src/domain/document'
 import { humanMarkdown } from '../../src/domain/markdown'
 
-const tab = (p: Page) => p.getByRole('tab', { name: /随记/ })
+const timeline = (p: Page) => viewButton(p, '随记')
 const stream = (p: Page) => p.getByRole('main', { name: '随记时间流' })
 const entries = (p: Page) => stream(p).getByRole('article')
 const compose = (p: Page) => p.getByRole('textbox', { name: '新随记' })
@@ -20,7 +20,7 @@ const shoot = async (page: Page, name: string) => {
 }
 
 test('时间流按创建时间倒序，筛选与收件箱隔离，真实滚轮浏览', async ({ page }) => {
-  await tab(page).click()
+  await timeline(page).click()
   await page.keyboard.press('Escape')
   await expect(path(page)).toHaveText('随记')
   await expect(compose(page)).toHaveCSS('resize', 'none')
@@ -62,12 +62,12 @@ test('时间流按创建时间倒序，筛选与收件箱隔离，真实滚轮�
 })
 
 test('快捷发布多行随记，编辑、刷新后保留正文、类型与唯一段落 ID，目录隔离', async ({ page, request }) => {
-  await tab(page).click()
+  await timeline(page).click()
   const text = '重复测量 #实验 #标定\n\n' + '测点'.repeat(80) + '观测结束'
   await compose(page).fill(text)
   await compose(page).press('Control+Enter')
   await expect(entries(page).first()).toContainText('观测结束')
-  await expect(tab(page)).toHaveText(/随记 · 3/)
+  await expect(timeline(page)).toHaveText(/随记\s*3/)
   await page.reload()
   const latest = entries(page).first()
   await expect(latest).toContainText('观测结束')
@@ -103,7 +103,7 @@ test('快捷发布多行随记，编辑、刷新后保留正文、类型与唯�
 test('引用两条随记创作，改名移动和刷新保留关联，解除和补充引用均不改原随记', async ({ page, request }) => {
   const originals = () => Promise.all(['memo-2', 'memo-1'].map(async id => (await request.get('/api/docs/' + id)).json()))
   const before = await originals()
-  await tab(page).click()
+  await timeline(page).click()
   await page.keyboard.press('Escape')
   for (const width of [375, 768]) {
     await page.setViewportSize({ width, height: 840 })
@@ -149,16 +149,17 @@ test('引用两条随记创作，改名移动和刷新保留关联，解除和�
 })
 
 test('已确认 AI 文稿与人工补写后的来源筛选', async ({ page }) => {
-  await page.getByRole('button', { name: '确认', exact: true }).click()
+  await viewButton(page, 'AI').click()
+  await page.getByRole('button', { name: '确认放入' }).click()
   await expect(row(page, 'ai-inbox-1')).toBeVisible()
-  await tab(page).click()
+  await timeline(page).click()
   await filter(page, '类型筛选', '全部')
   await filter(page, '来源筛选', 'AI')
   await expect(entries(page)).toHaveCount(1)
   await entries(page).getByText(proposal).click()
   await body(page).click()
   await page.keyboard.insertText('补写')
-  await tab(page).click()
+  await timeline(page).click()
   await expect(entries(page)).toHaveCount(0)
   await filter(page, '来源筛选', '人机协作')
   await expect(entries(page)).toHaveCount(1)
@@ -173,10 +174,10 @@ test('切换时间流保留原稿实例、阅读位置、选区与撤销栈', as
   await save(page)
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(500)
   const top = await page.evaluate(() => scrollY)
-  await tab(page).click()
+  await timeline(page).click()
   await expect(compose(page)).toBeVisible()
   await compose(page).fill('尚未发布')
-  await page.getByRole('tab', { name: '文稿' }).click()
+  await row(page, 'draft').getByRole('link').click()
   await expect(body(page)).toBeVisible()
   expect(await editor!.evaluate(el => el.isConnected)).toBe(true)
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(top)
@@ -184,7 +185,7 @@ test('切换时间流保留原稿实例、阅读位置、选区与撤销栈', as
   await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('字')
   await page.keyboard.press('Control+z')
   await expect(body(page)).toHaveText('')
-  await tab(page).click()
+  await timeline(page).click()
   await expect(compose(page)).toHaveValue('尚未发布')
 })
 
@@ -192,7 +193,7 @@ test('375 px 长标签、长随记、行内筛选与手机抽屉', async ({ page
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 375, height: 740 })
   await toggle(page)
-  await tab(page).click()
+  await timeline(page).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await compose(page).fill('#' + 'A'.repeat(180) + ' 记录')
   await stream(page).getByText('发布', { exact: true }).click()
@@ -206,7 +207,7 @@ test('375 px 长标签、长随记、行内筛选与手机抽屉', async ({ page
 })
 
 test('编辑已筛选的随记后更新正文标签索引，旧标签消失时恢复时间流', async ({ page, request }) => {
-  await tab(page).click()
+  await timeline(page).click()
   const items = entries(page)
   await items.first().locator('p button').click()
   await expect(items).toHaveCount(1)

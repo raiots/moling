@@ -4,6 +4,8 @@ import { WritingSession } from '../data/session'
 import { useReading } from '../review/useReading'
 import { HoldCompare } from '../review/ModeMenu'
 import { ManuscriptEditor, useManuscript } from '../editor/ManuscriptEditor'
+import { AiReviewView } from '../review/AiReviewView'
+import { SearchView } from '../search/SearchView'
 import { TimelineView } from '../timeline/TimelineView'
 import { ProposalBar } from './ProposalBar'
 import { Navigation } from './Navigation'
@@ -33,7 +35,6 @@ export function App() {
           history.replaceState(null, '', location.pathname)
           localStorage.setItem('document', id)
         }
-        if (doc.kind === 'doc' && doc.reviewStatus !== 'pending') sessionStorage.setItem('lastDoc', id)
         setLoaded(new WritingSession(doc, library))
       }).catch((reason: Error) => {
         if (!controller.signal.aborted) setError(reason.message)
@@ -49,12 +50,13 @@ export function App() {
 
 function WritingPage({ session }: { session: WritingSession }) {
   const state = useSyncExternalStore(session.subscribe, session.get)
-  const { draft, status, source, error } = state
+  const { draft, status, source, error, view, library: { docs } } = state
+  const editing = view === 'doc'
   const editor = useManuscript(session, state)
   const reading = useReading(editor, session, state)
   const page = useRef({ scroll: 0, load: state.load })
   useLayoutEffect(() => {
-    if (state.timeline) {
+    if (view !== 'doc') {
       window.scrollTo(0, 0)
       return
     }
@@ -63,7 +65,7 @@ function WritingPage({ session }: { session: WritingSession }) {
     remember()
     window.addEventListener('scroll', remember)
     return () => window.removeEventListener('scroll', remember)
-  }, [state.timeline, state.load])
+  }, [view, state.load])
 
   useEffect(() => {
     function beforeUnload(event: BeforeUnloadEvent) {
@@ -84,7 +86,7 @@ function WritingPage({ session }: { session: WritingSession }) {
   }, [session])
 
   return <Navigation reading={reading} session={session} state={state}>
-    {!state.timeline && reading.focused && <HoldCompare reading={reading} />}
+    {editing && reading.focused && <HoldCompare reading={reading} />}
     {(status === '版本冲突' || error) && <div role="alert" className={styles.notice}>
       {error}
       {status === '版本冲突' && <>
@@ -94,9 +96,14 @@ function WritingPage({ session }: { session: WritingSession }) {
         <button onClick={() => session.open(source.docId, true)}>加载服务端最新</button>
       </>}
     </div>}
-    <main aria-label={state.timeline ? '随记时间流' : undefined}>
+    <main aria-label={view === 'timeline' ? '随记时间流' : undefined}>
       <TimelineView session={session} state={state} />
-      <div hidden={state.timeline} className={styles.sheet}>
+      {view === 'search' && <SearchView docs={docs} onOpenDoc={id => session.open(id)} />}
+      {view === 'ai' && <AiReviewView docs={docs} busy={state.busy} notice={state.notice}
+        onOpen={id => session.open(id)}
+        onApprove={({ docId }, parentId) => session.directory({ type: 'approve', id: docId, parentId })}
+        onArchive={({ docId }) => session.directory({ type: 'archive', id: docId })} />}
+      <div hidden={!editing} className={styles.sheet}>
         {source.reviewStatus === 'pending' && <ProposalBar session={session} state={state} />}
         <ManuscriptEditor editor={editor} reading={reading} session={session} state={state} />
       </div>

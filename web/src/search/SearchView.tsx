@@ -14,7 +14,7 @@ export type SearchViewProps = {
 
 const labels = { all: '全部', doc: '文稿', memo: '随记' }
 type Filter = keyof typeof labels
-type Result = { hits: SearchHit[]; error?: string }
+type Result = { docs: Summary[]; hits: SearchHit[]; error?: string }
 
 function Highlight({ text, query }: { text: string; query: string }) {
   return highlightParts(text, query).map((part, index) =>
@@ -48,7 +48,8 @@ export function SearchView({ docs, onOpenDoc, initialQuery = '' }: SearchViewPro
   const input = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState(initialQuery)
   const [kind, setKind] = useState<Filter>('all')
-  const [result, setResult] = useState<Result | null>(null)
+  const [response, setResult] = useState<Result | null>(null)
+  const result = response?.docs === docs ? response : null
 
   useEffect(() => {
     if (!query.trim()) return
@@ -57,16 +58,16 @@ export function SearchView({ docs, onOpenDoc, initialQuery = '' }: SearchViewPro
     const timer = window.setTimeout(async () => {
       try {
         const hits = await searchDocuments(query, signal)
-        if (!signal.aborted) setResult({ hits })
+        if (!signal.aborted) setResult({ docs, hits })
       } catch (err) {
-        if (!signal.aborted) setResult({ hits: [], error: err instanceof Error ? err.message : '搜索失败' })
+        if (!signal.aborted) setResult({ docs, hits: [], error: err instanceof Error ? err.message : '搜索失败' })
       }
     }, 180)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [query])
+  }, [query, docs])
 
   function change(value: string) {
     setQuery(value)
