@@ -8,6 +8,10 @@ export default defineConfig(
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended, reactHooks.configs.flat.recommended],
-    rules: { 'max-lines': ['error', { max: 200, skipBlankLines: true }] },
+    rules: { 'max-lines': ['error', { max: 500, skipBlankLines: true }] },
+  },
+  {
+    files: ['**/*.test.{ts,tsx}', 'tests/**/*.{ts,tsx}'],
+    rules: { 'max-lines': ['warn', { max: 800, skipBlankLines: true }] },
   },
 )

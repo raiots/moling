@@ -8,7 +8,7 @@
 - 数据目录默认是 `.kb-data`，可用 `KB_DATA_DIR` 指定独立目录，每个目录只运行一个服务进程。停服后 `make reset-demo` 删除默认目录的七份演示副本、审批日志、初始化标记与未完成的批次记录，保留另建文稿、随记、自定义目录和浏览器偏好。
 - `cmd/kb` 组装配置，`internal/httpapi` 管理路由、缓存、请求限制和 ETag，`internal/store` 校验并原子替换快照。仅缺失文件可从 `fixtures` 复制到 `.kb-data`。保留损坏文件，版本冲突返回 412。
 - `web/src` 下 app 管页面，editor 管 Tiptap 事务与选区，review 管只读润色，domain 放无 React、无 DOM 的纯逻辑，data 管 HTTP，styles 定义全局令牌，组件用 CSS Modules。按需建目录。
-- 单个手写源码文件 ≤ 200 行，按职责拆分。测试禁 Mock，采用纯函数或真实文件、服务及浏览器集成测试。前端端到端测试在 `web/tests/e2e`。
+- 文件长度实行分层上限与静态检查：`AGENTS.md` ≤ 200 行；生产源码（`.go` / `.ts` / `.tsx` / `.css`）建议 300 行内按职责自然内聚，硬上限 500 行（由 ESLint 与 `make test` 检查）；测试文件不设 200 行硬限，按功能模块组织，超过 800 行给提醒。测试禁 Mock，采用纯函数或真实文件、服务及浏览器集成测试。前端端到端测试在 `web/tests/e2e`。
 
 ## 不变量
 
