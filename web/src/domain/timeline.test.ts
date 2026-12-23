@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import memo from '../../../fixtures/memo-1.json'
 import type { Summary } from './document'
-import { collectTags, extractInlineTags, filterTimeline, resolveCitations, type TimelineFilter } from './timeline'
+import { collectTags, editMemo, memoText, extractInlineTags, filterTimeline, resolveCitations, type TimelineFilter } from './timeline'
 
 const first = { ...memo, excerpt: memo.humanMarkdown, hasPolish: false } as Summary
 const docs: Summary[] = [
@@ -36,4 +36,23 @@ test('去重手动标签与多行内联标签，保留中英文、数字与连�
 
 test('仅解析有效随记，按引用顺序返回，过滤失效与重复 ID', () => {
   expect(resolveCitations(docs, ['memo-1', 'ai', 'missing', 'z', 'z', 'pending', 'archived'])).toEqual([first, docs[0]])
+})
+
+test('编辑重复段时保留段落 ID 与原有格式，拆段分配新 ID，并段保留首段', () => {
+  const nextId = () => 'new'
+  const original = {
+    type: 'doc', content: [
+      { type: 'paragraph', attrs: { id: 'first' }, content: [{ type: 'text', text: '重复', marks: [{ type: 'bold' }] }] },
+      { type: 'paragraph', attrs: { id: 'last' }, content: [{ type: 'text', text: '重复' }] },
+    ],
+  }
+  const updated = editMemo(original, '重复。\n重复', 3, nextId)
+  expect(updated.content![0]!.content![0]).toEqual(original.content[0]!.content[0])
+  expect(updated.content![1]).toEqual(original.content[1])
+  const split = editMemo(updated, '重复。\n重\n复', 6, nextId)
+  expect(memoText(split)).toBe('重复。\n重\n复')
+  expect(split.content!.map(node => node.attrs?.id)).toEqual(['first', 'last', 'new'])
+  const merged = editMemo(split, '重复。\n重复', 5, nextId)
+  expect(memoText(merged)).toBe('重复。\n重复')
+  expect(merged.content!.map(node => node.attrs?.id)).toEqual(['first', 'last'])
 })

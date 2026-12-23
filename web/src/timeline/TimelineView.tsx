@@ -4,7 +4,7 @@ import type { WritingSession } from '../data/session'
 import type { State } from '../data/writingState'
 import { collectTags, filterTimeline, memoFilter, timestamp } from '../domain/timeline'
 import { docBreadcrumb, pageTitle } from '../domain/tree'
-import { MemoComposer } from './MemoComposer'
+import { MemoComposer, useMemoComposer } from './MemoComposer'
 import { MemoBody } from './MemoBody'
 import layout from '../app/App.module.css'
 import styles from './Timeline.module.css'
@@ -18,7 +18,13 @@ type FilterProps<T extends string> = {
 
 function Filter<T extends string>({ label, options, value, change }: FilterProps<T>) {
   return <Menu.Root modal={false}>
-    <Menu.Trigger aria-label={label} className={styles.trigger}>{options[value]} <span aria-hidden>⌄</span></Menu.Trigger>
+    <Menu.Trigger aria-label={label} className={styles.trigger}>
+      {options[value]}
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden stroke="currentColor"
+        strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 5l4 4 4-4" />
+      </svg>
+    </Menu.Trigger>
     <Menu.Portal>
       <Menu.Content className={layout.menu + ' ' + styles.options} align="start" sideOffset={6} collisionPadding={8}>
         <Menu.RadioGroup value={value} onValueChange={key => change(key as T)}>
@@ -32,7 +38,7 @@ function Filter<T extends string>({ label, options, value, change }: FilterProps
 }
 
 export function TimelineView({ session, state }: { session: WritingSession; state: State }) {
-  const [draft, setDraft] = useState('')
+  const composer = useMemoComposer(session, state.view === 'timeline')
   const [filter, setFilter] = useState(memoFilter)
   const { library: { docs }, busy, view } = state
   if (view !== 'timeline') return null
@@ -43,7 +49,7 @@ export function TimelineView({ session, state }: { session: WritingSession; stat
     setFilter({ ...filter, tag: filter.tag === tag ? null : tag })
   }
   return <div className={styles.stream}>
-    <MemoComposer text={draft} change={setDraft} session={session} busy={busy} published={() => {
+    <MemoComposer composer={composer} busy={busy} published={() => {
       setFilter(memoFilter)
       window.scrollTo(0, 0)
     }} />
@@ -60,14 +66,17 @@ export function TimelineView({ session, state }: { session: WritingSession; stat
     {items.map(doc => {
       const { docId, kind, createdAt, authorship } = doc
       const parents = kind === 'doc' ? docBreadcrumb(docs, docId) : []
-      const open = () => session.open(docId)
+      const editing = composer.source?.docId === docId
       return <article key={docId} className={styles.entry} tabIndex={kind === 'memo' ? 0 : undefined}
-        aria-keyshortcuts={kind === 'memo' ? 'Enter' : undefined}
+        data-editing={editing || undefined} aria-keyshortcuts={kind === 'memo' ? 'Enter' : undefined}
         onDoubleClick={event => {
-          if (kind === 'memo' && !(event.target as Element).closest('button')) void open()
+          if (kind === 'memo' && !(event.target as Element).closest('button')) void composer.start(docId)
         }}
         onKeyDown={event => {
-          if (kind === 'memo' && event.target === event.currentTarget && event.key === 'Enter') void open()
+          if (kind === 'memo' && event.target === event.currentTarget && event.key === 'Enter' && !event.repeat) {
+            event.preventDefault()
+            void composer.start(docId)
+          }
         }}>
         <div className={styles.line}>
           <time dateTime={createdAt}>{timestamp(createdAt)}</time>
@@ -79,7 +88,7 @@ export function TimelineView({ session, state }: { session: WritingSession; stat
             href={'?doc=' + docId} onClick={e => {
               if (e.ctrlKey || e.metaKey || e.shiftKey) return
               e.preventDefault()
-              void open()
+              void session.open(docId)
             }}>
             {parents.length > 0 && <small>{parents.join(' / ')}</small>}
             <strong>{pageTitle(doc)}</strong>

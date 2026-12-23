@@ -12,8 +12,7 @@ export type SearchViewProps = {
   initialQuery?: string
 }
 
-const labels = { all: '全部', doc: '文稿', memo: '随记' }
-type Filter = keyof typeof labels
+const labels = { doc: '文稿', memo: '随记' }
 type Result = { docs: Summary[]; hits: SearchHit[]; error?: string }
 
 function Highlight({ text, query }: { text: string; query: string }) {
@@ -47,7 +46,6 @@ function SearchItem({ hit, docs, query, onOpenDoc }: SearchViewProps & { hit: Se
 export function SearchView({ docs, onOpenDoc, initialQuery = '' }: SearchViewProps) {
   const input = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState(initialQuery)
-  const [kind, setKind] = useState<Filter>('all')
   const [response, setResult] = useState<Result | null>(null)
   const result = response?.docs === docs ? response : null
 
@@ -79,7 +77,7 @@ export function SearchView({ docs, onOpenDoc, initialQuery = '' }: SearchViewPro
     input.current?.focus()
   }
 
-  const hits = result?.hits.filter(hit => kind === 'all' || hit.kind === kind) ?? []
+  const hits = result?.hits ?? []
   let message = result?.error
   if (!query.trim()) message = '输入关键词搜索文稿和随记'
   else if (!result) message = '正在搜索…'
@@ -99,12 +97,6 @@ export function SearchView({ docs, onOpenDoc, initialQuery = '' }: SearchViewPro
           <path d="M5 5l10 10M15 5 5 15" />
         </svg>
       </button>}
-    </div>
-    <div role="group" aria-label="类型筛选" className={styles.filters}>
-      {(['all', 'doc', 'memo'] as const).map(key =>
-        <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)}>
-          {labels[key]}
-        </button>)}
     </div>
     {message && <p className={styles.message} role="status">{message}</p>}
     <ul className={styles.results}>

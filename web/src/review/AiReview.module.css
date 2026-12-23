@@ -9,33 +9,16 @@
 .view h1 { font: var(--weight) var(--title) / 1.45 var(--reading); }
 .view h2 { font: var(--weight) 21px / 1.6 var(--reading); }
 
-.filters, .actions, .meta, .suggestion, .empty, .notice {
+.actions, .meta, .suggestion, .empty, .notice {
   color: var(--muted);
   font: var(--small) / 1.65 var(--controls);
 }
-.filters, .actions, .meta {
+.actions, .meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px var(--space);
 }
-.filters {
-  margin-top: var(--space);
-  border-bottom: 1px solid var(--line);
-}
-.filters button {
-  min-height: 42px;
-  padding: 0;
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
-}
-.filters button[aria-pressed="true"] {
-  color: var(--accent);
-  border-color: currentColor;
-  font-weight: var(--weight);
-  background: none;
-}
-.filters button:enabled:hover { background: none; }
 .notice { padding-top: var(--space); color: var(--accent); }
 .empty { padding-block: 4em; text-align: center; }
 

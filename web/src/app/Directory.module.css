@@ -82,8 +82,16 @@
 .row[data-depth="2"] { margin-left: 18px; }
 .row[data-depth="3"] { margin-left: 36px; }
 .row button { color: var(--muted); min-width: 28px; padding: 0 4px; font-size: 18px; }
-.arrow { width: 28px; flex-shrink: 0; }
-.arrow[aria-expanded="true"] { transform: rotate(90deg); }
+.arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.chevron { display: block; transition: transform var(--motion-page) var(--ease-editorial); }
+.arrow[aria-expanded="true"] .chevron { transform: rotate(90deg); }
 .row a {
   white-space: nowrap;
   text-overflow: ellipsis;

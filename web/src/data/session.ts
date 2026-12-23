@@ -1,4 +1,4 @@
-import type { DocId, Snapshot } from '../domain/document'
+import type { DocId, Manuscript, Snapshot } from '../domain/document'
 import { extractInlineTags, memoText } from '../domain/timeline'
 import { mutate, refresh, type DirectoryAction, type Library } from './directory'
 import { initial, type Draft, type State, type View } from './writingState'
@@ -135,18 +135,26 @@ export class WritingSession {
     this.update({ view })
   }
 
-  async publish(fields: Parameters<typeof createDocument>[0]) {
-    if (this.state.busy || this.state.view !== 'timeline') return false
+  async saveMemo(source: Snapshot | undefined, humanDoc: Manuscript['humanDoc']) {
+    if (this.state.busy || this.state.view !== 'timeline') throw new Error('请稍后重试')
     this.request++
     this.update({ busy: true, notice: '' })
     try {
-      const saved = await createDocument(fields)
+      const text = memoText(humanDoc)
+      if (source) {
+        const previous = new Set(extractInlineTags(memoText(source.humanDoc)))
+        const tags = extractInlineTags(text, source.tags.filter(tag => !previous.has(tag)))
+        const fields = { title: source.title, humanDoc, tags, citations: source.citations }
+        const result = await writeDocument(fields, source.docId, `"${source.revision}"`)
+        if (result.conflict !== undefined) {
+          await this.refreshLibrary()
+          throw new Error('版本冲突，其他页面已修改这条随记。请复制当前输入，取消后重新编辑。')
+        }
+        if (source.docId === this.state.source.docId) this.update(initial(result.saved, this.state.load + 1))
+      } else {
+        await createDocument({ kind: 'memo', title: '', humanDoc, tags: extractInlineTags(text) })
+      }
       await this.refreshLibrary()
-      if (saved.kind === 'doc') this.activate(saved, 'doc')
-      return true
-    } catch (error) {
-      this.notify(error instanceof Error ? error.message : '创建失败，请重试')
-      return false
     } finally {
       this.update({ busy: false })
     }

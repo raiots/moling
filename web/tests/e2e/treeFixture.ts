@@ -32,7 +32,14 @@ export const proposal = '正则化载荷反演的常见约束'
 export const viewButton = (page: Page, name: string) =>
   page.getByRole('navigation', { name: '视图' }).getByRole('button', { name, exact: true })
 export async function previewProposal(page: Page) {
-  await viewButton(page, 'AI').click()
+  await viewButton(page, '审稿箱').click()
   await page.getByRole('heading', { name: proposal }).click()
-  await expect(path(page)).toHaveText('AI / ' + proposal)
+  await expect(path(page)).toHaveText('审稿箱 / ' + proposal)
+}
+
+export async function captureDelight(page: Page, name: string) {
+  await page.mouse.move(1, 1)
+  await page.evaluate(() => document.fonts.ready)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: '../bin/12-delight/' + name + '.png', animations: 'disabled' })
 }

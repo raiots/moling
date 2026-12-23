@@ -1,6 +1,7 @@
 import { useState, type RefObject } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { pageTitle, type TreeNode } from '../domain/tree'
+import { BookIcon } from './BookIcon'
 import type { useTreeDrag } from './useTreeDrag'
 import layout from './App.module.css'
 import styles from './Directory.module.css'
@@ -39,13 +40,19 @@ function PageMenu({ node, actions }: Props) {
 
 export function TreeItem({ node, actions }: Props) {
   const { docId, depth, authorship, children } = node
+  const hasChildren = children.length > 0
   const expanded = !actions.collapsed.includes(docId)
   const title = pageTitle(node)
+  const icon = depth === 1 ? <BookIcon open={hasChildren && expanded} /> : hasChildren &&
+    <svg aria-hidden className={styles.chevron} width="14" height="14" viewBox="0 0 14 14"
+      fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 3l4 4-4 4" />
+    </svg>
   return <>
     <div className={styles.row} data-depth={depth} data-page={docId} data-authorship={authorship}
       draggable={!actions.busy} {...actions.drag.events(docId)}>
-      {children.length ? <button aria-expanded={expanded} aria-label={(expanded ? '收起 ' : '展开 ') + title}
-        onClick={() => actions.toggle(docId)} className={styles.arrow}>›</button> : <span className={styles.arrow} />}
+      {hasChildren ? <button aria-expanded={expanded} aria-label={(expanded ? '收起 ' : '展开 ') + title}
+        onClick={() => actions.toggle(docId)} className={styles.arrow}>{icon}</button> : <span className={styles.arrow}>{icon}</span>}
       <a title={title} href={'?doc=' + docId} draggable={false} aria-current={actions.active === docId}
         onClick={event => {
           if (event.ctrlKey || event.metaKey || event.shiftKey) return

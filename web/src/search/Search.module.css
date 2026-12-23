@@ -28,23 +28,21 @@
 .input:focus { outline: none; }
 .input::-webkit-search-cancel-button { display: none; }
 
-.filters, .meta, .tags, .message {
+.meta, .tags, .message {
   font: var(--small) / 1.6 var(--controls);
   color: var(--muted);
 }
 
-.filters, .meta, .tags {
+.meta, .tags {
   display: flex;
   align-items: center;
   gap: 4px 14px;
 }
 
-.filters { padding-block: 12px; }
-.filters button[aria-pressed="true"] { font-weight: var(--weight); }
 .message { text-align: center; padding-top: 3em; }
 
 .results { list-style: none; margin: 0; padding: 0; }
-.results li { border-top: 1px solid var(--line); }
+.results li + li { border-top: 1px solid var(--line); }
 
 .hit {
   display: block;

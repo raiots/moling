@@ -13,7 +13,15 @@
   caret-color: var(--accent);
 }
 .composer textarea::placeholder { color: var(--muted); opacity: 1; }
-.composer { padding-bottom: 8px; }
+.composer textarea:focus, .composer textarea:focus-visible { outline: none; }
+.composer {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  transition: border-color var(--duration);
+}
+.composer:focus-within { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.actions { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+.error { margin: 4px 0; color: var(--accent); font: var(--small) / 1.6 var(--controls); }
 .line, .filters, .empty, .doc small {
   font: 13px / 1.6 var(--controls);
   color: var(--muted);
@@ -36,17 +44,16 @@
   color: var(--accent);
   font-weight: var(--weight);
   font-size: var(--small);
-  margin-left: auto;
 }
 .stream .primary:disabled { color: var(--muted); font-weight: normal; }
 .filters {
   padding-block: 10px;
-  border-block: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   font-size: var(--small);
 }
 .options[role="menu"] { min-width: 158px; }
 .filters .trigger { flex: none; gap: 6px; color: var(--ink); }
-.trigger span { color: var(--muted); }
+.trigger svg { display: block; color: var(--muted); }
 .tags {
   min-width: 0;
   overflow-x: auto;
@@ -59,6 +66,7 @@
   padding: 24px 0 20px;
   scroll-margin-block: 72px 110px;
 }
+.entry[data-editing] time { color: var(--accent); }
 .body { margin: 6px 0 8px; white-space: pre-wrap; }
 .stream .body button {
   display: inline;

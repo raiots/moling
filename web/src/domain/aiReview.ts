@@ -1,26 +1,9 @@
 import type { DocId, Summary } from './document'
-import { destinationOptions } from './tree'
+import { destinationOptions, pendingInbox } from './tree'
+import { newestFirst } from './timeline'
 
-function submillis(iso: string) {
-  const fraction = iso.match(/\.(\d+)/)?.[1] ?? ''
-  return Number(fraction.padEnd(9, '0').slice(3, 9))
-}
-
-function newestFirst(field: 'createdAt' | 'updatedAt') {
-  return (a: Summary, b: Summary) =>
-    Date.parse(b[field]) - Date.parse(a[field]) || submillis(b[field]) - submillis(a[field]) ||
-    (a.docId < b.docId ? -1 : Number(a.docId > b.docId))
-}
-
-export function partitionAiDocs(docs: Summary[]) {
-  const pending: Summary[] = []
-  const approved: Summary[] = []
-  for (const doc of docs) {
-    if (doc.authorship === 'human' || doc.reviewStatus === 'archived') continue
-    if (doc.reviewStatus === 'pending') pending.push(doc)
-    else approved.push(doc)
-  }
-  return { pending: pending.sort(newestFirst('createdAt')), approved: approved.sort(newestFirst('updatedAt')) }
+export function pendingProposals(docs: Summary[]) {
+  return pendingInbox(docs).filter(doc => doc.authorship !== 'human').sort(newestFirst)
 }
 
 export function reviewTargets(docs: Summary[]) {

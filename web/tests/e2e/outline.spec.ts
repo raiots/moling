@@ -1,12 +1,12 @@
 import { expect, type Page } from '@playwright/test'
 import { body, save, title } from './helpers'
-import { path, previewProposal, proposal, row, test, tree, viewButton } from './treeFixture'
+import { captureDelight, path, previewProposal, proposal, row, test, tree, viewButton } from './treeFixture'
 
 const search = (page: Page) => page.getByRole('searchbox', { name: '搜索' })
-const review = (page: Page) => page.getByRole('region', { name: 'AI 审阅' })
+const review = (page: Page) => page.getByRole('region', { name: '审稿箱' })
 const directory = (page: Page) => page.getByRole('dialog', { name: '文稿目录' })
 const sample = '机翼载荷反演笔记'
-const views = ['搜索', '随记', 'AI']
+const views = ['搜索', '随记', '审稿箱']
 
 async function capture(page: Page, name: string) {
   await page.mouse.move(1, 1)
@@ -35,8 +35,9 @@ test('Moling 和三个视图垂直排列在常驻文稿树上方，桌面与手�
       expect(box.y).toBeGreaterThanOrEqual(bottom)
       bottom = box.y + box.height
     }
-    await expect(viewButton(page, '随记')).toHaveText(/随记\s*2/)
-    await expect(viewButton(page, 'AI')).toHaveText(/AI\s*1/)
+    await expect(viewButton(page, '搜索')).toHaveText('搜索')
+    await expect(viewButton(page, '随记')).toHaveText('随记')
+    await expect(viewButton(page, '审稿箱')).toHaveText(/审稿箱\s*1/)
     if (width === 375) {
       await capture(page, 'mobile-375')
       await panel.getByRole('button', { name: '文稿目录' }).click()
@@ -46,6 +47,7 @@ test('Moling 和三个视图垂直排列在常驻文稿树上方，桌面与手�
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme })
       await capture(page, 'doc-' + colorScheme + '-1440')
+      await captureDelight(page, 'book-icons-' + colorScheme + '-1440')
     }
     await page.emulateMedia({ colorScheme: 'light' })
   }
@@ -117,7 +119,11 @@ test('中文关键词和标签检索、文稿与随记跳转、待审和归档�
   await expect(hits).toHaveCount(3)
   await expect(hits.filter({ hasText: proposal })).toHaveCount(0)
   await expect(hits.filter({ hasText: sample }).first().locator('mark').first()).toHaveText('反演')
+  await expect(page.getByRole('group', { name: '类型筛选' })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('button', { name: /^(全部|文稿|随记)$/ })).toHaveCount(0)
+  await expect(hits.filter({ hasText: '下次反演' })).toHaveCount(1)
   await capture(page, 'search-1440')
+  await captureDelight(page, 'search-unified-1440')
   await hits.filter({ hasText: '振型截断与病态性' }).click()
   await expect(path(page)).toHaveText(sample + ' / 振型截断与病态性')
   await row(page, 'draft').getByRole('link').click()
@@ -138,35 +144,37 @@ test('中文关键词和标签检索、文稿与随记跳转、待审和归档�
   await expect(page.getByRole('main', { name: '随记时间流' })).toContainText('下次反演')
 })
 
-test('审阅按建议确认后展开父页，协作文稿列表跟随实际编辑更新', async ({ page, request }) => {
-  await viewButton(page, 'AI').click()
+test('审稿箱仅显示待审提案，确认后展开父页，人工编辑后仍不进入待审列表', async ({ page, request }) => {
+  await viewButton(page, '审稿箱').click()
   const ai = review(page)
   await expect(ai).toContainText('建议放入「' + sample + '」')
   await expect(ai.getByRole('heading', { name: proposal })).toBeVisible()
+  await expect(ai.getByRole('heading', { level: 1 })).toHaveText('审稿箱')
+  await expect(ai.getByRole('group', { name: '审阅列表' })).toHaveCount(0)
+  await expect(ai.getByRole('button', { name: /AI 与协作|待确认/ })).toHaveCount(0)
   await capture(page, 'ai-1440')
+  await captureDelight(page, 'review-box-1440')
   await row(page, 'sample').getByRole('button', { name: /收起/ }).click()
   await ai.getByRole('button', { name: '确认放入' }).click()
   await expect(row(page, 'ai-inbox-1')).toHaveAttribute('data-depth', '2')
   await expect(row(page, 'ai-inbox-1')).toBeVisible()
   expect((await (await request.get('/api/docs/ai-inbox-1')).json()).parentId).toBe('sample')
-  await expect(viewButton(page, 'AI')).toHaveText('AI')
-  await expect(ai).toContainText('当前没有待确认')
-  await ai.getByRole('button', { name: /AI 与协作/ }).click()
-  await ai.getByRole('heading', { name: proposal }).click()
+  await expect(viewButton(page, '审稿箱')).toHaveText('审稿箱')
+  await expect(ai).toContainText('当前没有待审文稿')
+  await row(page, 'ai-inbox-1').getByRole('link').click()
   await expect(body(page)).toBeFocused()
   await page.keyboard.insertText('人工编辑')
-  await viewButton(page, 'AI').click()
-  await ai.getByRole('button', { name: /AI 与协作/ }).click()
-  await expect(ai.getByRole('article')).toContainText('人机协作')
-  await expect(ai.getByRole('article')).toContainText('人工编辑')
+  await viewButton(page, '审稿箱').click()
+  await expect(ai.getByRole('article')).toHaveCount(0)
+  await expect(row(page, 'ai-inbox-1')).toHaveAttribute('data-authorship', 'mixed')
 })
 
-test('预览返回 AI 后忽略，列表与计数同步且停留在审阅页', async ({ page }) => {
+test('预览返回审稿箱后忽略，列表与计数同步且停留在审阅页', async ({ page }) => {
   await previewProposal(page)
-  await path(page).getByRole('button', { name: 'AI' }).click()
+  await path(page).getByRole('button', { name: '审稿箱' }).click()
   await review(page).getByRole('button', { name: '忽略' }).click()
-  await expect(review(page)).toContainText('当前没有待确认')
-  await expect(viewButton(page, 'AI')).toHaveText('AI')
+  await expect(review(page)).toContainText('当前没有待审文稿')
+  await expect(viewButton(page, '审稿箱')).toHaveText('审稿箱')
   await expect(tree(page)).not.toContainText(proposal)
   await row(page, 'draft').getByRole('link').click()
   await expect(title(page)).toHaveValue('')
@@ -174,7 +182,7 @@ test('预览返回 AI 后忽略，列表与计数同步且停留在审阅页', a
 
 test('改选二级页面后展开祖先并按三级路径打开', async ({ page }) => {
   await row(page, 'sample').getByRole('button', { name: /收起/ }).click()
-  await viewButton(page, 'AI').click()
+  await viewButton(page, '审稿箱').click()
   await review(page).getByRole('button', { name: '改选位置' }).click()
   await page.getByRole('menuitem', { name: /振型截断与病态性/ }).click()
   await expect(row(page, 'ai-inbox-1')).toHaveAttribute('data-depth', '3')
@@ -182,8 +190,8 @@ test('改选二级页面后展开祖先并按三级路径打开', async ({ page 
   await expect(path(page)).toHaveText(sample + ' / 振型截断与病态性 / ' + proposal)
 })
 
-test('另一窗口先确认后，AI 审阅显示 412 提示和实际归属', async ({ page, request }) => {
-  await viewButton(page, 'AI').click()
+test('另一窗口先确认后，审稿箱显示 412 提示和实际归属', async ({ page, request }) => {
+  await viewButton(page, '审稿箱').click()
   const url = '/api/docs/ai-inbox-1'
   const version = (await request.get(url)).headers().etag!
   expect((await request.post(url + '/approve', { headers: { 'If-Match': version }, data: { parentId: null } })).ok()).toBe(true)

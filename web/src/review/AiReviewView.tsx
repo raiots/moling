@@ -1,7 +1,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import layout from '../app/App.module.css'
-import { partitionAiDocs, reviewTargets } from '../domain/aiReview'
+import { pendingProposals, reviewTargets } from '../domain/aiReview'
 import type { DocId, Summary } from '../domain/document'
 import { timestamp } from '../domain/timeline'
 import { pageTitle } from '../domain/tree'
@@ -48,27 +48,14 @@ function Proposal({ doc, targets, busy, onApprove, onArchive }: ProposalProps) {
 }
 
 export function AiReviewView({ docs, busy, notice, onOpen, onApprove, onArchive }: AiReviewProps) {
-  const [reviewing, setReviewing] = useState(true)
-  const { pending, approved } = useMemo(() => partitionAiDocs(docs), [docs])
+  const pending = useMemo(() => pendingProposals(docs), [docs])
   const targets = useMemo(() => reviewTargets(docs), [docs])
-  const items = reviewing ? pending : approved
-  return <section className={styles.view} aria-label="AI 审阅">
-    <h1>AI 审阅</h1>
-    <div className={styles.filters} role="group" aria-label="审阅列表">
-      <button type="button" aria-pressed={reviewing} onClick={() => setReviewing(true)}>
-        待确认（{pending.length}）
-      </button>
-      <button type="button" aria-pressed={!reviewing} onClick={() => setReviewing(false)}>
-        AI 与协作（{approved.length}）
-      </button>
-    </div>
+  return <section className={styles.view} aria-labelledby="review-title">
+    <h1 id="review-title">审稿箱</h1>
     {notice && <p className={styles.notice} role="status">{notice}</p>}
-    {!items.length && <p className={styles.empty}>
-      {reviewing ? '当前没有待确认的 AI 提案' : '当前没有 AI 与协作文稿'}
-    </p>}
-    {items.map(doc => {
-      const date = reviewing ? doc.createdAt : doc.updatedAt
-      return <article key={doc.docId} className={styles.entry} aria-busy={busy}>
+    {!pending.length && <p className={styles.empty}>当前没有待审文稿</p>}
+    {pending.map(doc =>
+      <article key={doc.docId} className={styles.entry} aria-busy={busy}>
         <a className={styles.open} href={'?doc=' + encodeURIComponent(doc.docId)} onClick={event => {
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
           event.preventDefault()
@@ -76,15 +63,14 @@ export function AiReviewView({ docs, busy, notice, onOpen, onApprove, onArchive 
         }}>
           <h2>{pageTitle(doc)}</h2>
           <div className={styles.meta}>
-            <span>{reviewing ? 'AI 生成' : doc.authorship === 'ai' ? 'AI' : '人机协作'}</span>
-            <time dateTime={date}>{timestamp(date)}</time>
-            {!reviewing && <span>{doc.kind === 'memo' ? '随记' : targets.label(doc.parentId)}</span>}
+            <span>AI 生成</span>
+            <time dateTime={doc.createdAt}>{timestamp(doc.createdAt)}</time>
           </div>
           {doc.excerpt && <p className={styles.excerpt}>{doc.excerpt}</p>}
         </a>
-        {reviewing && <Proposal doc={doc} targets={targets} busy={busy}
-          onApprove={onApprove} onArchive={onArchive} />}
+        <Proposal doc={doc} targets={targets} busy={busy}
+          onApprove={onApprove} onArchive={onArchive} />
       </article>
-    })}
+    )}
   </section>
 }

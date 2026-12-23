@@ -21,7 +21,7 @@ function Breadcrumb({ session, state }: Pick<Props, 'session' | 'state'>) {
     {view !== 'doc' ? <span aria-current="page">{views[view].label}</span> : source.kind === 'memo'
       ? <button onClick={() => session.show('timeline')}>随记</button>
       : <>
-        {pending && <><button onClick={() => session.show('ai')}>AI</button><span aria-hidden> / </span></>}
+        {pending && <><button onClick={() => session.show('ai')}>{views.ai.label}</button><span aria-hidden> / </span></>}
         {ancestors.map(doc => <Fragment key={doc.docId}>
           <button title={pageTitle(doc)} onClick={() => session.open(doc.docId)}>{pageTitle(doc)}</button>
           <span aria-hidden> / </span>

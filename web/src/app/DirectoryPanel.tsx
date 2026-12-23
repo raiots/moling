@@ -54,7 +54,6 @@ export const DirectoryPanel = memo(function DirectoryPanel(props: Props) {
     row?.scrollIntoView({ block: 'nearest' })
   }, [panel, previous.approved])
   const pending = pendingInbox(docs).length
-  const count = docs.filter(d => d.kind === 'memo' && d.reviewStatus !== 'pending' && d.reviewStatus !== 'archived').length
   function reveal(parent: string | null) {
     if (parent) setCollapsed(ids => ids.filter(id => id !== parent && !isDescendant(docs, id, parent)))
   }
@@ -62,7 +61,6 @@ export const DirectoryPanel = memo(function DirectoryPanel(props: Props) {
     onDismiss()
     void session.open(id)
   }
-  const counts = { search: null, timeline: count, ai: pending || null, settings: null }
   const drag = useTreeDrag(docs, session, reveal)
   const actions: TreeActions = {
     active, panel, collapsed, open, drag, busy,
@@ -90,7 +88,7 @@ export const DirectoryPanel = memo(function DirectoryPanel(props: Props) {
         <path d={path} />
       </svg>
       {label}
-      {counts[key] !== null && <span>{counts[key]}</span>}
+      {key === 'ai' && pending > 0 && <span>{pending}</span>}
     </button>
   }
   return <dialog open={desktop} ref={panel} className={styles.directory} aria-label="文稿目录"

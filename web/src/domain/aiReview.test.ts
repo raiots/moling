@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import proposal from '../../../fixtures/ai-inbox-1.json'
 import sample from '../../../fixtures/sample.json'
 import modes from '../../../fixtures/wing-modes.json'
-import { partitionAiDocs, proposedTargetLabel } from './aiReview'
+import { pendingProposals, proposedTargetLabel } from './aiReview'
 import type { Summary } from './document'
 
 const pending = { ...proposal, hasPolish: false, excerpt: '' } as Summary
@@ -11,23 +11,23 @@ const child = { ...modes, hasPolish: false, excerpt: '' } as Summary
 const approved: Summary = { ...pending, docId: 'approved', reviewStatus: 'approved', parentId: root.docId }
 const mixed: Summary = { ...child, docId: 'mixed', authorship: 'mixed' }
 
-test('仅收录 AI 与协作稿，待确认和已入库互斥，排除人工稿和归档稿', () => {
+test('仅收录待审提案，排除已入库、人工与归档稿', () => {
   const docs: Summary[] = [
     root, child, approved, pending, mixed,
     { ...pending, docId: 'human', authorship: 'human' },
     { ...approved, docId: 'ignored', reviewStatus: 'archived' },
     { ...mixed, docId: 'archived', reviewStatus: 'archived' },
   ]
-  expect(partitionAiDocs(docs)).toEqual({ pending: [pending], approved: [approved, mixed] })
-  expect(partitionAiDocs([])).toEqual({ pending: [], approved: [] })
+  expect(pendingProposals(docs)).toEqual([pending])
+  expect(pendingProposals([])).toEqual([])
 })
 
-test('待确认按创建时间、已入库按更新时间倒序，原列表顺序不变', () => {
+test('待审提案按创建时间倒序，原列表顺序不变', () => {
   const later = '2026-12-23T00:00:00Z'
   const newer = { ...pending, docId: 'newer', createdAt: later }
   const edited = { ...mixed, updatedAt: later }
   const docs = [pending, approved, newer, edited]
-  expect(partitionAiDocs(docs)).toEqual({ pending: [newer, pending], approved: [edited, approved] })
+  expect(pendingProposals(docs)).toEqual([newer, pending])
   expect(docs).toEqual([pending, approved, newer, edited])
 })
 
@@ -35,9 +35,7 @@ test('按实际时刻比较时区与纳秒，等时按稳定 ID 升序', () => {
   const same = { ...pending, docId: 'z', createdAt: '2026-12-22T08:00:00+08:00' }
   const newer = { ...pending, docId: 'n', createdAt: '2026-12-22T00:00:00.000000001Z' }
   const edited = { ...mixed, updatedAt: newer.createdAt }
-  expect(partitionAiDocs([same, pending, newer, approved, edited])).toEqual({
-    pending: [newer, pending, same], approved: [edited, approved],
-  })
+  expect(pendingProposals([same, pending, newer, approved, edited])).toEqual([newer, pending, same])
 })
 
 test('建议位置按当前层级展示简洁路径，使用目录的空标题规则', () => {
