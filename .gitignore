@@ -1,0 +1,10 @@
+.kb-data/
+bin/
+web/dist/
+node_modules/
+test-results/
+playwright-report/
+*.tsbuildinfo
+*.log
+.env
+.env.*

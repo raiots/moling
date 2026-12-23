@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "docId": "sample",
+  "title": "机翼载荷反演笔记",
+  "revision": "rev-1",
+  "updatedAt": "2026-12-23T00:00:00Z",
+  "humanDoc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "id": "p1"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "知道了广义力，能反推出机翼每个位置受了多大的力吗？"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "id": "p2"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "我把几种载荷分布画在同一张纸上。翼根附近多一点，翼尖附近少一点，投影到前几阶振型上的结果却可能很接近。下次计算时，想把各截面的载荷也一起留下来比较。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "id": "p3"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "知道了广义力，能反推出机翼每个位置受了多大的力吗？"
+          }
+        ]
+      }
+    ]
+  },
+  "humanMarkdown": "知道了广义力，能反推出机翼每个位置受了多大的力吗？\n\n我把几种载荷分布画在同一张纸上。翼根附近多一点，翼尖附近少一点，投影到前几阶振型上的结果却可能很接近。下次计算时，想把各截面的载荷也一起留下来比较。\n\n知道了广义力，能反推出机翼每个位置受了多大的力吗？",
+  "runs": [
+    {
+      "schemaVersion": 1,
+      "docId": "sample",
+      "runId": "polish-demo-1",
+      "baseRevision": "rev-1",
+      "actor": "demo:polish-fixture",
+      "origin": "ai",
+      "label": "演示固定润色样例（非实时模型输出）",
+      "groups": [
+        {
+          "id": "g1",
+          "sources": [
+            {
+              "id": "p1",
+              "digest": "sha256:47a9c7df5cd439018bf6bfa016d1797b28a2b1b62d70afaf2a1b2e81bfe3a69f",
+              "snapshotText": "知道了广义力，能反推出机翼每个位置受了多大的力吗？"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "a1",
+              "text": "已知广义力，能否唯一反推出沿机翼展向分布的载荷？"
+            }
+          ]
+        },
+        {
+          "id": "g2",
+          "sources": [
+            {
+              "id": "p3",
+              "digest": "sha256:47a9c7df5cd439018bf6bfa016d1797b28a2b1b62d70afaf2a1b2e81bfe3a69f",
+              "snapshotText": "知道了广义力，能反推出机翼每个位置受了多大的力吗？"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "a2",
+              "text": "仅凭广义力结果，是否足以唯一确定机翼各截面承受的局部载荷？"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

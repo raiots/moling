@@ -1,0 +1,53 @@
+:root {
+  color-scheme: light dark;
+  --paper: #faf9f6;
+  --ink: #292b28;
+  --accent: #365f50;
+  --muted: #626760;
+  --line: #dedfd8;
+  --reading: "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  --controls: system-ui, sans-serif;
+  --title: 32px;
+  --body: 18px;
+  --small: 14px;
+  --weight: 600;
+  --leading: 1.85;
+  --paragraph: 0.85em;
+  --measure: 700px;
+  --margin: 48px;
+  --space: 16px;
+  --duration: 150ms;
+}
+
+@media (max-width: 600px) {
+  :root {
+    --margin: 20px;
+    --title: 26px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #20221f;
+    --ink: #f1f0eb;
+    --accent: #abceb9;
+    --muted: #b9bdb4;
+    --line: #41463e;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration: 0ms; }
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font: var(--body) / var(--leading) var(--reading);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

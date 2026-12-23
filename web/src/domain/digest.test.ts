@@ -1,0 +1,52 @@
+import { expect, test } from 'vitest'
+import { getSchema } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import UniqueID from '@tiptap/extension-unique-id'
+import sample from '../../../fixtures/sample.json'
+import { canonicalParagraph, paragraphDigest } from './digest'
+
+test('样例能由 StarterKit 与 UniqueID 恢复，重复原文独立关联', async () => {
+  const schema = getSchema([StarterKit, UniqueID.configure({ types: ['paragraph'] })])
+  const doc = schema.nodeFromJSON(sample.humanDoc)
+  doc.check()
+  const paragraphs = sample.humanDoc.content
+  expect(doc.childCount).toBe(3)
+  expect(paragraphs.map((_, i) => doc.child(i).attrs.id)).toEqual(['p1', 'p2', 'p3'])
+  expect(doc.textBetween(0, doc.content.size, '\n\n')).toBe(sample.humanMarkdown)
+  const groups = sample.runs[0]!.groups
+  expect(groups.map(g => g.sources[0]!.id)).toEqual(['p1', 'p3'])
+  expect(doc.child(0).textContent).toBe(doc.child(2).textContent)
+  for (const group of groups) {
+    const source = group.sources[0]!
+    const paragraph = paragraphs.find(p => p.attrs.id === source.id)!
+    expect(paragraph.content[0]!.text).toBe(source.snapshotText)
+    expect(await paragraphDigest(paragraph)).toBe(source.digest)
+  }
+})
+
+test('格式和空白改变摘要，界面属性和标记顺序不影响摘要', () => {
+  const paragraph = (text: string, marks: string[]) => ({
+    type: 'paragraph', content: [{ type: 'text', text, marks: marks.map(type => ({ type })) }],
+  })
+  const plain = paragraph('正文', [])
+  expect(canonicalParagraph(plain)).toBe('[["text","正文",[]]]')
+  expect(canonicalParagraph({ ...plain, attrs: { id: 'new', focused: true } })).toBe(canonicalParagraph(plain))
+  expect(canonicalParagraph(paragraph('正文 ', []))).not.toBe(canonicalParagraph(plain))
+  expect(canonicalParagraph(paragraph('正文', ['bold']))).not.toBe(canonicalParagraph(plain))
+  expect(canonicalParagraph(paragraph('正文', ['bold', 'italic'])))
+    .toBe(canonicalParagraph(paragraph('正文', ['italic', 'bold'])))
+})
+
+test('链接、硬换行和特殊字符与 Go 摘要一致', async () => {
+  const digest = await paragraphDigest({
+    type: 'paragraph',
+    content: [
+      {
+        type: 'text', text: '<机翼>&\u2028',
+        marks: [{ type: 'link', attrs: { href: '/a?b=1&c=2' } }, { type: 'bold' }],
+      },
+      { type: 'hardBreak' },
+    ],
+  })
+  expect(digest).toBe('sha256:6f67b45bcf4b9f6bb148ac24926cf860aa28af48e7ad0d5aa69e69392a73cdb3')
+})
