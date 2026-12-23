@@ -5,7 +5,7 @@
   overflow-wrap: anywhere;
 }
 
-.header, .notice, .menu, .directory {
+.header, .notice, .menu {
   font: var(--small) / 1.5 var(--controls);
   color: var(--muted);
   background: var(--paper);
@@ -69,44 +69,26 @@
   color: var(--ink);
   border-radius: 4px;
 }
-.menu [data-highlighted], .directory [aria-current="true"] {
+.menu [data-highlighted] {
   background: var(--tint);
   color: var(--accent);
 }
 .menu [role="separator"] { border-top: 1px solid var(--line); margin: 6px; }
 
-.directory {
-  margin: 0;
-  padding: var(--space);
-  height: 100dvh;
-  max-height: none;
-  width: min(310px, 88vw);
-  border: 0;
-  border-right: 1px solid var(--line);
+.menu [role="menuitem"] { overflow-wrap: anywhere; text-align: start; }
+.toast {
+  position: absolute;
+  top: 100%;
+  left: var(--margin);
+  right: var(--margin);
+  text-align: center;
+  padding: 6px;
+  background: var(--paper);
+  border-block: 1px solid var(--line);
 }
-.directory::backdrop { background: rgb(32 34 31 / 12%); }
-.directory > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-left: 8px;
-  margin-bottom: 20px;
-}
-.directory > div button { font-size: 22px; }
-.directory > button { width: 100%; justify-content: start; margin-block: 3px; }
-.directory > button, .menu [role="menuitem"] { overflow-wrap: anywhere; text-align: start; }
-.directory [data-depth="2"] { padding-left: 24px; }
-.directory [data-depth="3"] { padding-left: 40px; }
-.directory[open]:not(:modal) {
-  position: fixed;
-  top: 64px;
-  height: calc(100dvh - 64px);
-}
-:global(body):has(.directory:modal) { overflow: hidden; }
 
 @media (width < 640px) {
   .header { padding: 10px 12px; gap: 6px; }
   .path { display: none; }
-  .directory::backdrop { background: rgb(32 34 31 / 32%); }
   .sheet { margin-top: 68px; }
 }

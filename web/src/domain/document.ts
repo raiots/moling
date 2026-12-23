@@ -56,17 +56,4 @@ export type Summary = Omit<Snapshot, 'schemaVersion' | 'humanDoc' | 'humanMarkdo
 
 export type DirectoryPage = Summary & { depth: number }
 
-export function directoryPages(docs: Summary[]) {
-  const children = new Map<DocId | null, Summary[]>()
-  for (const doc of docs) {
-    if (doc.kind !== 'doc' || doc.reviewStatus === 'pending' || doc.reviewStatus === 'archived') continue
-    const group = children.get(doc.parentId) ?? []
-    group.push(doc)
-    children.set(doc.parentId, group)
-  }
-  function visit(parent: DocId | null, depth: number): DirectoryPage[] {
-    return (children.get(parent) ?? []).sort((a, b) => a.sortOrder - b.sortOrder)
-      .flatMap(doc => [{ ...doc, depth }, ...visit(doc.docId, depth + 1)])
-  }
-  return visit(null, 1)
-}
+export { directoryPages } from './tree'

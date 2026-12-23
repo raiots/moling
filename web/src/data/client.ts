@@ -1,7 +1,6 @@
-import { directoryPages, humanFields, type DocId, type Manuscript, type Metadata, type Snapshot, type Summary } from '../domain/document'
+import { humanFields, type DocId, type Manuscript, type Metadata, type Snapshot, type Summary } from '../domain/document'
 
 export type { Summary }
-export type { DirectoryPage } from '../domain/document'
 type Editable = Partial<Pick<Metadata, 'tags' | 'citations'>>
 type NewDocument = Partial<Manuscript> & Editable & Pick<Metadata, 'kind'> & { parentId?: DocId | null }
 
@@ -27,7 +26,7 @@ export async function loadDocuments(signal: AbortSignal) {
     fetch('/healthz', { signal }).then(json), loadLibrary(signal),
   ])
   if (health.status !== 'ok' || health.mode !== 'demo-local') throw new Error('本地服务响应异常')
-  return directoryPages(library.docs)
+  return library
 }
 
 export async function readDocument(id: DocId, signal?: AbortSignal): Promise<Snapshot> {

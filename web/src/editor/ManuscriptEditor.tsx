@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import type { WritingSession } from '../data/session'
+import { DocumentMetaBar } from '../app/DocumentMetaBar'
 import { extensions, loadEditor } from './setup'
 import { unlinkedCount } from './reviewPlugin'
 import { SelectionToolbar } from './SelectionToolbar'
@@ -57,7 +58,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
   }, [])
   const { mode, peek, select } = reading
   const hidden = mode === 'ai-only'
-  const editable = canEdit(mode)
+  const editable = canEdit(mode) && state.source.reviewStatus !== 'pending'
   const { runs } = state.source
   const unlinked = useEditorState({ editor, selector: ({ editor }) => unlinkedCount(editor) })
   useLayoutEffect(() => {
@@ -78,6 +79,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
       onPointerDownCapture={e => e.currentTarget.removeAttribute('data-tab-focus')}
       onKeyDownCapture={e => e.currentTarget.removeAttribute('data-tab-focus')}
       onCompositionStart={() => session.compose(true)} onCompositionEnd={reading.endComposition}>
+      <DocumentMetaBar key={state.source.docId} session={session} state={state} editable={editable} />
       <textarea readOnly={!editable} ref={title} rows={1} className={styles.title} placeholder="无标题随笔" aria-label="标题"
         value={state.draft.title} onChange={e => session.change({ title: e.target.value.replace(/[\r\n]+/g, ' ') })}
         onKeyDown={event => {

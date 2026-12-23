@@ -14,7 +14,8 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
   const storageKey = 'readingMode:' + source.docId
   const [choice, setChoice] = useState<{ storageKey: string; mode: Mode }>()
   const saved = useMemo(() => localStorage.getItem(storageKey), [storageKey])
-  const mode = choice?.storageKey === storageKey ? choice.mode : readingMode(saved, source.runs)
+  const preferred = choice?.storageKey === storageKey ? choice.mode : readingMode(saved, source.runs)
+  const mode = source.reviewStatus === 'pending' ? 'human-only' : preferred
   const focused = mode === 'focus-human' || mode === 'focus-ai'
   const { peek, setPeek } = usePeek(focused && !composing)
   const restore = useRef<(() => ReturnType<typeof rememberPosition>) | null>(null)
@@ -62,7 +63,7 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
       !matchMedia('(prefers-reduced-motion: reduce)').matches
     article.toggleAttribute('data-returning', from === 'ai-only' && mode !== from)
     article.toggleAttribute('data-opening', opening)
-    const settings = { mode, runs: source.runs, peek }
+    const settings = { mode, runs: source.runs, peek, readOnly: source.reviewStatus === 'pending' }
     updateReview(editor, { ...settings, closing })
     if (opening) {
       void article.offsetHeight
@@ -98,7 +99,7 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
       controller.abort()
       cancelAnimationFrame(frame)
     }
-  }, [editor, load, mode, source.runs, peek])
+  }, [editor, load, mode, source.runs, source.reviewStatus, peek])
 
   return { mode, select, focused, peek, setPeek, endComposition }
 }

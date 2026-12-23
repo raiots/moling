@@ -6,7 +6,7 @@ import type { Run } from '../domain/document'
 import { canEdit, projectAiOnly, type Mode, type PolishOutput } from '../domain/review'
 import { renderPolish } from '../review/polishBlock'
 
-type Settings = { mode: Mode; runs: Run[]; peek: boolean; closing?: boolean }
+type Settings = { mode: Mode; runs: Run[]; peek: boolean; closing?: boolean; readOnly?: boolean }
 type State = Settings & { decorations: DecorationSet; unlinked: number }
 const key = new PluginKey<State>('polish')
 
@@ -69,7 +69,10 @@ export const ReviewPlugin = Extension.create({
         },
       },
       props: {
-        editable: state => canEdit(key.getState(state)!.mode),
+        editable: state => {
+          const settings = key.getState(state)!
+          return !settings.readOnly && canEdit(settings.mode)
+        },
         decorations: state => key.getState(state)!.decorations,
       },
     })]
