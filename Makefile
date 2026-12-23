@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-.PHONY: setup dev test e2e build run reset-demo server check-lines ci release-check
+.PHONY: setup dev test e2e build run reset-demo server cli check-lines ci release-check
 
 setup:
 	go mod download
@@ -7,6 +7,9 @@ setup:
 
 server:
 	go build -o bin/kb ./cmd/kb
+
+cli:
+	go build -o bin/moling ./cmd/moling
 
 dev: server
 	@set -eu; \
@@ -44,7 +47,7 @@ define run_e2e
 	cd web && KB_E2E_DATA_DIR="$$data" pnpm e2e $(1) $(PLAYWRIGHT_ARGS)
 endef
 
-build: server
+build: server cli
 	cd web && pnpm build
 
 run: build

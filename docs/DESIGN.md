@@ -281,3 +281,43 @@ create_doc 可带 tags、citations 与正文。create_doc 和 move 的目标可�
 - `POST /api/changesets/{id}/dismiss` 允许管理员或原提交者驳回待审变更单。
 - `POST /api/changesets/{id}/revert` 仅管理员可调用。按批准后的快照核对修订号和目录位置，再恢复原位置与审稿状态，归档本批新增页面，保留后续润色。遇到冲突返回 412 和 docId。
 - changesets.json 保存操作、提交人、审核人、回滚人、各阶段时间及批准前后和回滚后的快照。跨文件事务共用 .pending-batch 恢复记录。原单篇审批日志格式保持不变。SSE 事件为 changeset.created、changeset.approved、changeset.dismissed 和 changeset.reverted，携带 changeSetId 和 catalogVersion。
+
+## 15 M1b 命令行客户端与跨端验证
+
+`make build` 同时生成服务端 `bin/kb`、客户端 `bin/moling` 和静态页面 `web/dist`。`cmd/moling` 负责解析参数、格式化输出和映射退出码。帮助、参数检查和 `schema` 共用命令定义。`internal/client` 用带 15 秒超时的 HTTP 请求访问第 14 节接口，拒绝重定向。客户端只读写本地配置和显式指定的输入文件，文稿、审批和版本校验均由服务端处理。
+
+### 配置和身份
+
+配置路径依次取 `MOLING_CONFIG`、`$XDG_CONFIG_HOME/moling/config.json`、`~/.config/moling/config.json`。JSON 的 `activeProfile` 指向 `profiles` 下的命名配置，每项包含 `server` 和明文 `token`。新建目录权限为 0700，临时文件权限为 0600，写入后同步文件、原子替换并同步目录。已有自定义父目录保留原权限。退出只删除指定配置，撤销令牌在浏览器设置中完成。
+
+`--profile`、`--server` 优先于 `MOLING_PROFILE`、`MOLING_SERVER`，环境变量优先于配置文件。首次登录默认配置名为 `default`。切换服务地址时不转发原服务的已存令牌。登录按 `--token-stdin`、`MOLING_TOKEN`、隐藏输入的顺序取值，经 `/api/auth/whoami` 验证后保存。常规命令可用 `MOLING_TOKEN` 临时覆盖已存令牌。仅在没有已存配置、未选择配置且显式用 `--server` 指定本机回环地址时，允许无令牌调用免登录演示服务，此时身份为所有者。
+
+### 命令与数据
+
+| 命令 | 用途 |
+| --- | --- |
+| `--help`、`guide`、`schema` | 离线查看命令用法、Agent 工作流和批量文件 JSON Schema |
+| `auth login / status / logout` | 验证并保存令牌、在线核对身份与权限、删除本地配置 |
+| `status`、`tree`、`search`、`get` | 查看目录版本和待审数量、按层级浏览、搜索、读取 Markdown 或段落清单或完整快照 |
+| `memo list / create`、`propose`、`inbox list` | 按创建时间倒序查看随记、发布随记、提交单篇提案、合并查看提案与变更单 |
+| `polish submit` | 按段落 ID 和摘要提交替换或删除建议。删除占位符保留原稿 |
+| `cr list / show / create / dismiss / approve / revert` | 查看、创建和审核变更单。可用 `--if-match` 携带 `status` 的 `catalogVersion` 批准 |
+| `block replace / insert / delete / patch` | 携带 `--if-match` 指定的文稿修订号执行块级操作。Agent 只能修改待审纯 AI 提案 |
+
+`--file -` 从标准输入读取。润色、变更单和块补丁接受第 14 节的请求对象，也可直接传 `groups` 或 `operations` 数组。命令行标题、理由、批次标签和批次 ID 优先于文件中对应字段。`cr create` 与块操作支持 `--dry-run`。树的深度从指定父页面的直接子页算起，首层为 1。审稿箱与变更单列表默认查看待审记录。单篇历史只包含文稿列表中可见的已批准提案，已归档文稿由服务端从列表排除。
+
+`--json` 和 `--profile` 可放在子命令前后。JSON 模式成功时只向标准输出写入一个 JSON 值，失败时只向标准错误写入一个含 `error` 和 `exitCode` 的对象。服务端错误附带 HTTP 状态和处理建议，冲突按响应附带 `revision`、`blockId`、`digest` 和 `docId`。
+
+| 退出码 | 含义 |
+| --- | --- |
+| 0 | 成功 |
+| 1 | 网络、服务端或其他运行错误 |
+| 2 | 参数、请求校验或大小限制错误，含 400、413、428 |
+| 3 | 缺少凭据、令牌无效或已撤销，含 401 |
+| 4 | 权限不足或触发人工稿保护，403 |
+| 5 | 目标不存在，404 |
+| 6 | 版本、目录或段落摘要冲突，412。重新读取段落清单或目录，核对后再提交 |
+
+### 跨端验证
+
+Go 集成测试在临时目录启动真实存储和 HTTP 服务，执行编译后的客户端，核对文件权限、令牌隔离、错误输出、版本冲突和审批流程。运行 `make e2e PLAYWRIGHT_ARGS=tests/e2e/cli.spec.ts` 可单独复测第三阶段。Chromium 在设置页签发写入令牌，通过标准输入交给 `bin/moling`，连接独立的 `bin/kb`。浏览器保留未保存输入并通过 SSE 显示建议，保存和导出后检查人工稿隔离，再核对随记时间流、审稿箱计数、整批批准和回滚、人工来源及越权拒绝。对照截图保存在 `bin/04-verify/cli-live.png`。

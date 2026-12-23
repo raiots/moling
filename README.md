@@ -21,11 +21,26 @@ make dev
 make run
 ```
 
-打开 [本地演示](http://127.0.0.1:8080)。Go 直接提供构建后的前端及 API。单独执行 `make build` 生成 `bin/kb` 与 `web/dist`，之后可在仓库根目录执行 `./bin/kb`。默认回环地址免登录，演示数据仅限本机使用。
+打开 [本地演示](http://127.0.0.1:8080)。Go 直接提供构建后的前端及 API。单独执行 `make build` 生成 `bin/kb`、`bin/moling` 和 `web/dist`，之后可在仓库根目录执行 `./bin/kb`。默认回环地址免登录，演示数据仅限本机使用。
 
 选中文字可用浮动工具条设置格式，Alt+F10 聚焦工具条，Esc 收起。Ctrl/⌘+K 编辑链接，Ctrl/⌘+S 立即保存，Ctrl/⌘+\ 开关目录。停止编辑约 800 毫秒后自动保存。侧栏底部的「设置」可切换主题。文稿右上角的「更多操作」仅提供「导出 Markdown」，下载当前人工稿。目录行菜单可归档页面及其子页，保留磁盘快照。版本冲突时保留当前页面的本地稿，可先下载再选择强制保存或加载服务端最新版本。
 
 右上角的三档开关按文稿记住「只看我」「对照」「只看 AI」。点击图标或横向拖动即可切换。用 Tab 聚焦开关后，左右方向键循环选择，Home 和 End 跳到首尾两档。修改示例第三段后，可在「基于旧稿」旁查看旧版。所有模式下，人工 Markdown 只取当前原稿。
+
+## 命令行客户端
+
+`make cli` 单独构建 `bin/moling`。启动服务后，在浏览器「设置 → 访问令牌与 CLI 接入」创建 Agent 令牌。执行登录命令，在隐藏输入提示下粘贴令牌。
+
+```sh
+./bin/moling auth login --server http://127.0.0.1:8080
+./bin/moling auth status --json
+./bin/moling guide
+./bin/moling tree
+./bin/moling get sample --format paragraphs --json
+./bin/moling cr create --title '整理笔记' --move draft:sample:0 --dry-run
+```
+
+自动化可用 `--token-stdin` 或 `MOLING_TOKEN`。命令行拒绝明文 `--token`。默认凭据文件为 `~/.config/moling/config.json`，支持 `XDG_CONFIG_HOME` 和 `MOLING_CONFIG`。用 `--profile` 区分配置，`auth logout` 删除本地凭据。用 `schema` 查看命令和批量 JSON 格式。人工稿建议走 `polish submit`，删除建议加 `--delete`。退出码 6 时重新读取版本与摘要。[完整命令和退出码](docs/DESIGN.md#15-m1b-命令行客户端与跨端验证)。
 
 ## 数据与接口
 
