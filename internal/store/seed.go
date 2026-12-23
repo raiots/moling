@@ -1,0 +1,54 @@
+package store
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+)
+
+func regular(path string) ([]byte, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, ErrCorrupt
+	}
+	return os.ReadFile(path)
+}
+
+func (s *Store) copySeed(id string) (Document, error) {
+	data, err := regular(filepath.Join(s.fixtures, id+".json"))
+	if err != nil {
+		return Document{}, err
+	}
+	doc, err := parseDocument(id, data)
+	if err != nil {
+		return Document{}, err
+	}
+	return doc, replace(s.path(id), data)
+}
+
+func (s *Store) seed() error {
+	marker := filepath.Join(s.data, ".seeded")
+	if _, err := regular(marker); !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	ids := []string{"wing-modes", "sensor-grid", "memo-1", "memo-2", "ai-inbox-1"}
+	if _, err := os.Lstat(filepath.Join(s.fixtures, ids[0]+".json")); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	for _, id := range append([]string{"draft", "sample"}, ids...) {
+		_, err := os.Lstat(s.path(id))
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if _, err := s.copySeed(id); err != nil {
+			return err
+		}
+	}
+	return replace(marker, []byte("1\n"))
+}

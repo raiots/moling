@@ -3,14 +3,15 @@ import type { Reading } from '../review/useReading'
 import { useEffect, useRef, useState } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import type { WritingSession } from '../data/session'
-import type { Summary } from '../data/client'
+import type { DirectoryPage } from '../data/client'
 import { download } from './download'
 import styles from './App.module.css'
 
-type Props = { reading: Reading; session: WritingSession; docs: Summary[]; state: ReturnType<WritingSession['get']> }
+type Props = { reading: Reading; session: WritingSession; docs: DirectoryPage[]; state: ReturnType<WritingSession['get']> }
 
-function label(doc: Summary) {
-  return doc.hasPolish ? '机翼载荷反演笔记（润色示例）' : '空白稿'
+function label(doc: DirectoryPage) {
+  const title = doc.title || (doc.docId === 'draft' ? '空白稿' : '未命名文稿')
+  return doc.hasPolish ? title + '（润色示例）' : title
 }
 
 const wideScreen = '(min-width: 1380px)'
@@ -102,7 +103,7 @@ export function Navigation({ docs, session, state, reading }: Props) {
     <dialog className={styles.directory} ref={directory} aria-label="文稿目录" onClose={() => setExpanded(false)}
       onClick={e => { if (e.clientX > e.currentTarget.getBoundingClientRect().right) e.currentTarget.close() }}>
       <div>随笔<button aria-label="关闭目录" onClick={toggle}>×</button></div>
-      {docs.map(doc => <button key={doc.docId} aria-current={source.docId === doc.docId}
+      {docs.map(doc => <button key={doc.docId} data-depth={doc.depth} aria-current={source.docId === doc.docId}
         onClick={() => { toggle(); void session.open(doc.docId) }}>{label(doc)}</button>)}
     </dialog>
   </header>

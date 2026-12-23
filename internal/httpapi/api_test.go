@@ -74,8 +74,8 @@ func TestSnapshot(t *testing.T) {
 		t.Fatal(data)
 	}
 	data, _ = s.request(t, "GET", "/api/docs", "", "", 200)
-	var list []summary
-	if err := json.Unmarshal([]byte(data), &list); err != nil || len(list) != 2 || list[0].DocID != "draft" || list[0].HasPolish ||
+	var list []store.Summary
+	if err := json.Unmarshal([]byte(data), &list); err != nil || len(list) != 7 || list[0].DocID != "draft" || list[0].HasPolish ||
 		list[1].DocID != "sample" || !list[1].HasPolish || list[1].UpdatedAt.IsZero() {
 		t.Fatal(data, err)
 	}

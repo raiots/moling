@@ -94,6 +94,9 @@
 }
 .directory > div button { font-size: 22px; }
 .directory > button { width: 100%; justify-content: start; margin-block: 3px; }
+.directory > button, .menu [role="menuitem"] { overflow-wrap: anywhere; text-align: start; }
+.directory [data-depth="2"] { padding-left: 24px; }
+.directory [data-depth="3"] { padding-left: 40px; }
 .directory[open]:not(:modal) {
   position: fixed;
   top: 64px;

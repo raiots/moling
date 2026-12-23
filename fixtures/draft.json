@@ -9,5 +9,16 @@
     "content": []
   },
   "humanMarkdown": "",
-  "runs": []
+  "runs": [],
+  "kind": "doc",
+  "parentId": null,
+  "sortOrder": 0,
+  "tags": [],
+  "createdAt": "2026-12-23T00:00:00Z",
+  "authorship": "human",
+  "createdBy": "human:owner",
+  "reviewStatus": "none",
+  "proposedParentId": null,
+  "proposedReason": "",
+  "citations": []
 }

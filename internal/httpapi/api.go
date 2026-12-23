@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"strings"
-	"time"
 
 	"moling/internal/store"
 )
@@ -22,6 +21,10 @@ func New(s *store.Store, dist string) http.Handler {
 	})
 	mux.HandleFunc("GET /api/docs", a.list)
 	mux.HandleFunc("GET /api/docs/{id}", a.read)
+	mux.HandleFunc("POST /api/docs", a.create)
+	mux.HandleFunc("POST /api/docs/{id}/move", a.action)
+	mux.HandleFunc("POST /api/docs/{id}/approve", a.action)
+	mux.HandleFunc("POST /api/docs/{id}/archive", a.action)
 	mux.HandleFunc("PUT /api/docs/{id}/human", a.update)
 	mux.HandleFunc("GET /", static(dist))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -35,25 +38,14 @@ func New(s *store.Store, dist string) http.Handler {
 	})
 }
 
-type summary struct {
-	DocID     string    `json:"docId"`
-	Title     string    `json:"title"`
-	Revision  string    `json:"revision"`
-	UpdatedAt time.Time `json:"updatedAt"`
-	HasPolish bool      `json:"hasPolish"`
-}
-
 func (a api) list(w http.ResponseWriter, r *http.Request) {
-	var result []summary
-	for _, id := range []string{"draft", "sample"} {
-		d, err := a.store.Read(id)
-		if err != nil {
-			respond(w, d, err)
-			return
-		}
-		result = append(result, summary{d.DocID, d.Title, d.Revision, d.UpdatedAt, len(d.Runs) > 0})
+	list, version, err := a.store.List()
+	if err != nil {
+		respond(w, store.Document{}, err)
+		return
 	}
-	send(w, 200, result)
+	w.Header().Set("ETag", `"`+version+`"`)
+	send(w, 200, list)
 }
 
 func (a api) read(w http.ResponseWriter, r *http.Request) {
@@ -61,39 +53,55 @@ func (a api) read(w http.ResponseWriter, r *http.Request) {
 	respond(w, doc, err)
 }
 
-func (a api) update(w http.ResponseWriter, r *http.Request) {
+func condition(w http.ResponseWriter, r *http.Request) string {
 	tags := r.Header.Values("If-Match")
 	if len(tags) != 1 || tags[0] == "" {
 		fail(w, 428, "需要单个 If-Match 版本")
-		return
+		return ""
 	}
+	return tags[0]
+}
+
+func body(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2<<20))
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
 		fail(w, 413, "请求体超过 2 MiB")
-		return
+		return nil, false
 	}
 	if err != nil {
 		fail(w, 400, "请求读取失败")
+		return nil, false
+	}
+	return data, true
+}
+
+func (a api) update(w http.ResponseWriter, r *http.Request) {
+	tag := condition(w, r)
+	if tag == "" {
 		return
 	}
-	doc, err := a.store.Update(r.PathValue("id"), tags[0], data)
+	data, ok := body(w, r)
+	if !ok {
+		return
+	}
+	doc, err := a.store.Update(r.PathValue("id"), tag, data)
 	respond(w, doc, err)
 }
 
 func respond(w http.ResponseWriter, d store.Document, err error) {
-	switch err {
-	case nil:
+	switch {
+	case err == nil:
 		w.Header().Set("ETag", d.ETag())
 		send(w, 200, d)
-	case store.ErrConflict:
+	case errors.Is(err, store.ErrConflict):
 		w.Header().Set("ETag", d.ETag())
 		send(w, 412, map[string]string{"error": err.Error(), "revision": d.Revision})
-	case store.ErrUnknown:
+	case errors.Is(err, store.ErrUnknown):
 		fail(w, 404, err.Error())
-	case store.ErrInvalid:
+	case errors.Is(err, store.ErrInvalid):
 		fail(w, 400, err.Error())
-	case store.ErrCorrupt:
+	case errors.Is(err, store.ErrCorrupt):
 		fail(w, 500, err.Error())
 	default:
 		log.Printf("文稿读写失败 %v", err)

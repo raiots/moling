@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { loadDocuments, readDocument, type Summary } from '../data/client'
+import { loadDocuments, readDocument, type DirectoryPage } from '../data/client'
 import { WritingSession } from '../data/session'
 import { useReading } from '../review/useReading'
 import { HoldCompare } from '../review/ModeMenu'
@@ -9,14 +9,16 @@ import { download } from './download'
 import styles from './App.module.css'
 
 export function App() {
-  const [loaded, setLoaded] = useState<{ session: WritingSession; docs: Summary[] }>()
+  const [loaded, setLoaded] = useState<{ session: WritingSession; docs: DirectoryPage[] }>()
   const [error, setError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
-    const id = localStorage.getItem('document') === 'sample' ? 'sample' : 'draft'
-    Promise.all([loadDocuments(controller.signal), readDocument(id, controller.signal)])
-      .then(([docs, doc]) => {
+    const previous = localStorage.getItem('document')
+    loadDocuments(controller.signal)
+      .then(async docs => {
+        const id = docs.find(doc => doc.docId === previous)?.docId ?? 'draft'
+        const doc = await readDocument(id, controller.signal)
         if (!controller.signal.aborted) setLoaded({ docs, session: new WritingSession(doc) })
       }).catch((reason: Error) => {
         if (!controller.signal.aborted) setError(reason.message)
@@ -30,7 +32,7 @@ export function App() {
     : <p role="status">正在读取…</p>}</main>
 }
 
-function WritingPage({ session, docs }: { session: WritingSession; docs: Summary[] }) {
+function WritingPage({ session, docs }: { session: WritingSession; docs: DirectoryPage[] }) {
   const state = useSyncExternalStore(session.subscribe, session.get)
   const { draft, status, source, error } = state
   const editor = useManuscript(session, state)

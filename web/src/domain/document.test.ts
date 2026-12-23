@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import sample from '../../../fixtures/sample.json'
-import { editableDoc, humanFields } from './document'
+import { directoryPages, editableDoc, humanFields, type Summary } from './document'
 import { isSafeHref } from './links'
 import { humanMarkdown } from './markdown'
 
@@ -44,4 +44,19 @@ test('拒绝脚本、伪装协议和危险地址', () => {
     'javascript:alert(0)', 'blob:xxx', 'https://', 'https:\\host', 'file:///x']) {
     expect(isSafeHref(href), href).toBe(false)
   }
+})
+
+test('主目录按父页面与排序值遍历，排除随记、待确认和归档稿', () => {
+  const root = { ...sample, hasPolish: true, excerpt: '' } as Summary
+  const child = { ...root, docId: 'child', parentId: root.docId, sortOrder: 0 }
+  const leaf = { ...child, docId: 'leaf', parentId: child.docId }
+  const pages = directoryPages([
+    leaf, { ...root, docId: 'pending', reviewStatus: 'pending' },
+    { ...child, docId: 'second', sortOrder: 1, reviewStatus: 'approved' },
+    { ...root, docId: 'memo', kind: 'memo' }, { ...root, docId: 'old', reviewStatus: 'archived' },
+    child, root,
+  ])
+  expect(pages.map(page => [page.docId, page.depth])).toEqual([
+    ['sample', 1], ['child', 2], ['leaf', 3], ['second', 2],
+  ])
 })

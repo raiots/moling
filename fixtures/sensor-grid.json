@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "docId": "sensor-grid",
+  "title": "测点布设记录",
+  "revision": "rev-1",
+  "updatedAt": "2026-12-22T00:00:00Z",
+  "humanDoc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "id": "p1"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "固定翼根测点，调整翼尖附近的测点间距，逐次记录响应。"
+          }
+        ]
+      }
+    ]
+  },
+  "humanMarkdown": "# 测点布设记录\n\n固定翼根测点，调整翼尖附近的测点间距，逐次记录响应。",
+  "runs": [],
+  "kind": "doc",
+  "parentId": "wing-modes",
+  "sortOrder": 0,
+  "tags": [
+    "实验"
+  ],
+  "createdAt": "2026-12-22T00:00:00Z",
+  "authorship": "human",
+  "createdBy": "human:owner",
+  "reviewStatus": "none",
+  "proposedParentId": null,
+  "proposedReason": "",
+  "citations": []
+}

@@ -27,6 +27,7 @@ type Human struct {
 
 type Document struct {
 	Human
+	Metadata
 	DocID     string    `json:"docId"`
 	Revision  string    `json:"revision"`
 	UpdatedAt time.Time `json:"updatedAt"`
@@ -61,30 +62,27 @@ type Output struct {
 	Text string `json:"text"`
 }
 
-func decode(data []byte, dst any) bool {
+func decode(data []byte, dst any) map[string]json.RawMessage {
 	var fields map[string]json.RawMessage
 	if !utf8.Valid(data) || json.Unmarshal(data, &fields) != nil {
-		return false
+		return nil
 	}
 	for _, key := range []string{"title", "humanMarkdown"} {
 		if v := fields[key]; len(v) == 0 || bytes.Equal(v, []byte("null")) {
-			return false
+			return nil
 		}
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	return decoder.Decode(dst) == nil
+	if decoder.Decode(dst) != nil {
+		return nil
+	}
+	return fields
 }
 
 func parseHuman(data []byte) (Human, error) {
-	var h Human
-	if !decode(data, &h) {
-		return Human{}, ErrInvalid
-	}
-	if doc := h.validatedDoc(); doc == nil || h.HumanMarkdown != humanMarkdown(h.Title, *doc) {
-		return Human{}, ErrInvalid
-	}
-	return h, nil
+	h, err := parseUpdate(data)
+	return h.Human, err
 }
 
 func (d Document) version() int64 {
@@ -101,7 +99,8 @@ func (d Document) version() int64 {
 
 func parseDocument(id string, data []byte) (Document, error) {
 	var d Document
-	if !decode(data, &d) || d.DocID != id || d.version() == 0 || d.UpdatedAt.IsZero() || d.Runs == nil {
+	fields := decode(data, &d)
+	if fields == nil || !idPattern.MatchString(id) || !d.validateMeta(fields) || d.DocID != id || d.version() == 0 || d.UpdatedAt.IsZero() || d.Runs == nil {
 		return Document{}, ErrCorrupt
 	}
 	if doc := d.Human.validatedDoc(); doc == nil || d.HumanMarkdown != humanMarkdown(d.Title, *doc) {

@@ -12,86 +12,138 @@ import (
 
 type Store struct {
 	mu             sync.Mutex
+	failure        error
 	data, fixtures string
 }
 
 func New(data, fixtures string) (*Store, error) {
-	src, err := os.Stat(fixtures)
+	src, err := os.Lstat(fixtures)
 	if err != nil {
 		return nil, err
 	}
 	if err := os.MkdirAll(data, 0700); err != nil {
 		return nil, err
 	}
-	dst, err := os.Stat(data)
+	dst, err := os.Lstat(data)
 	if err != nil {
 		return nil, err
 	}
 	if !src.IsDir() || !dst.IsDir() || os.SameFile(src, dst) {
 		return nil, errors.New("演示数据目录与固定样例目录须为两个独立目录")
 	}
-	return &Store{data: data, fixtures: fixtures}, nil
+	s := &Store{data: data, fixtures: fixtures}
+	if err := s.recoverBatch(); err != nil {
+		return nil, err
+	}
+	if err := s.seed(); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
+
+func (s *Store) path(id string) string { return filepath.Join(s.data, id+".json") }
 
 func (s *Store) Read(id string) (Document, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.read(id)
+	return s.checked(id)
+}
+
+func (s *Store) checked(id string) (Document, error) {
+	d, err := s.read(id)
+	if err != nil {
+		return Document{}, err
+	}
+	for _, ref := range d.Citations {
+		if _, err := s.read(ref); err != nil {
+			return Document{}, ErrCorrupt
+		}
+	}
+	for p, depth := d.ParentID, 1; p != nil; depth++ {
+		if depth >= 3 {
+			return Document{}, ErrCorrupt
+		}
+		parent, err := s.read(*p)
+		if err != nil || !parent.inTree() {
+			return Document{}, ErrCorrupt
+		}
+		p = parent.ParentID
+	}
+	return d, nil
 }
 
 func (s *Store) read(id string) (Document, error) {
+	if s.failure != nil {
+		return Document{}, s.failure
+	}
+	if !idPattern.MatchString(id) {
+		return Document{}, ErrUnknown
+	}
+	path := s.path(id)
+	data, err := regular(path)
+	if !errors.Is(err, os.ErrNotExist) {
+		if err != nil {
+			return Document{}, err
+		}
+		return parseDocument(id, data)
+	}
 	if id != "draft" && id != "sample" {
 		return Document{}, ErrUnknown
 	}
-	path := filepath.Join(s.data, id+".json")
-	info, err := os.Lstat(path)
-	seed := errors.Is(err, os.ErrNotExist)
-	if err != nil && !seed {
-		return Document{}, err
-	}
-	if !seed && !info.Mode().IsRegular() {
-		return Document{}, ErrCorrupt
-	}
-	source := path
-	if seed {
-		source = filepath.Join(s.fixtures, id+".json")
-	}
-	data, err := os.ReadFile(source)
-	if err != nil {
-		return Document{}, err
-	}
-	doc, err := parseDocument(id, data)
-	if err != nil {
-		return Document{}, err
-	}
-	if seed {
-		err = replace(path, data)
-	}
-	return doc, err
+	return s.copySeed(id)
 }
 
 func (s *Store) Update(id, etag string, data []byte) (Document, error) {
-	human, err := parseHuman(data)
+	h, err := parseUpdate(data)
 	if err != nil {
 		return Document{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	doc, err := s.read(id)
+	doc, err := s.checked(id)
 	if err != nil {
 		return Document{}, err
 	}
 	if etag != doc.ETag() {
 		return doc, ErrConflict
 	}
-	doc.Human = human
-	doc.Revision = fmt.Sprintf("rev-%d", doc.version()+1)
-	doc.UpdatedAt = time.Now().UTC()
-	snapshot, err := json.Marshal(doc)
-	if err != nil {
-		return Document{}, err
+	if h.Tags == nil {
+		h.Tags = doc.Tags
 	}
-	return doc, replace(filepath.Join(s.data, id+".json"), snapshot)
+	if h.Citations == nil {
+		h.Citations = doc.Citations
+	}
+	tags, refs, ok := normalize(id, h.Tags, h.Citations)
+	if !ok {
+		return Document{}, ErrInvalid
+	}
+	for _, ref := range refs {
+		if _, err := s.read(ref); err == ErrUnknown {
+			return Document{}, ErrInvalid
+		} else if err != nil {
+			return Document{}, err
+		}
+	}
+	doc.Human = h.Human
+	doc.Tags, doc.Citations = tags, refs
+	if doc.Authorship == "ai" {
+		doc.Authorship = "mixed"
+	}
+	doc.revise(time.Now().UTC())
+	return doc, s.save(doc)
+}
+
+func (d *Document) revise(now time.Time) {
+	d.Revision = fmt.Sprintf("rev-%d", d.version()+1)
+	d.UpdatedAt = now
+}
+
+func (s *Store) save(doc Document) error {
+	data, err := json.Marshal(doc)
+	if err != nil {
+		return err
+	}
+	return replace(s.path(doc.DocID), data)
 }
 
 func (d Document) ETag() string {

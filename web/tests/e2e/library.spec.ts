@@ -1,0 +1,17 @@
+import { expect } from '@playwright/test'
+import { test, title } from './helpers'
+
+test('目录只展示已生效页面，重新加载可恢复三级页面', async ({ page, request }) => {
+  const docs = await (await request.get('/api/docs')).json()
+  expect(docs.some((d: { kind: string }) => d.kind === 'memo')).toBe(true)
+  expect(docs.some((d: { reviewStatus: string }) => d.reviewStatus === 'pending')).toBe(true)
+  await page.goto('/')
+  await page.getByRole('button', { name: '文稿目录' }).click()
+  const directory = page.getByRole('dialog', { name: '文稿目录' })
+  await expect(directory.getByRole('button')).toHaveCount(5)
+  await expect(directory.getByText('振型截断与病态性')).toBeVisible()
+  await directory.getByText('测点布设记录').click()
+  await expect(title(page)).toHaveValue('测点布设记录')
+  await page.reload()
+  await expect(title(page)).toHaveValue('测点布设记录')
+})

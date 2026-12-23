@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "docId": "memo-2",
+  "title": "",
+  "revision": "rev-1",
+  "updatedAt": "2026-12-22T00:00:00Z",
+  "humanDoc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "id": "p1"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "把每次试验的边界条件也记在曲线旁边，便于回查。"
+          }
+        ]
+      }
+    ]
+  },
+  "humanMarkdown": "把每次试验的边界条件也记在曲线旁边，便于回查。",
+  "runs": [],
+  "kind": "memo",
+  "parentId": null,
+  "sortOrder": 0,
+  "tags": [
+    "随想"
+  ],
+  "createdAt": "2026-12-22T00:00:00Z",
+  "authorship": "human",
+  "createdBy": "human:owner",
+  "reviewStatus": "none",
+  "proposedParentId": null,
+  "proposedReason": "",
+  "citations": []
+}
