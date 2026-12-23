@@ -1,83 +1,131 @@
 import { expect } from '@playwright/test'
 import { test, body, openPage, save } from './helpers'
-import { capture, modeButton, openSample, switchMode } from './reviewHelpers'
+import { capture, currentMode, modeSwitch, openSample, switchMode } from './reviewHelpers'
 
 test.beforeEach(async ({ page }) => openSample(page))
 
-test('两种聚焦支持 Alt、组合键、失焦与淡化，点击原稿恢复编辑并定位', async ({ page }) => {
-  const first = page.locator('[data-id=p1]')
-  const ai = page.locator('[data-group-id=g1]')
-  const keys = page.keyboard
-  for (const mode of ['聚焦我', '聚焦 AI']) {
-    await switchMode(page, mode)
-    const hidden = mode === '聚焦我' ? ai : first
-    const clear = mode === '聚焦我' ? first : ai
-    await expect(hidden).toHaveCSS('filter', 'blur(3px)')
-    await expect(hidden).toHaveAttribute('aria-hidden', 'true')
-    await expect(clear).toHaveCSS('filter', 'none')
-    await keys.down('Alt')
-    await expect(hidden).toHaveCSS('filter', 'none')
-    await keys.press('x')
-    await expect(hidden).toHaveCSS('filter', 'blur(3px)')
-    await keys.up('Alt')
-    await keys.down('Alt')
-    await expect(hidden).toHaveCSS('filter', 'none')
-    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
-    await expect(hidden).toHaveCSS('filter', 'blur(3px)')
-    await keys.up('Alt')
-    await keys.down('Alt')
-    await expect(hidden).toHaveCSS('filter', 'none')
-    await keys.up('Alt')
-    await expect(hidden).toHaveCSS('filter', 'blur(3px)')
+test('三档名称、键盘循环与焦点，组合输入结束后才应用选择', async ({ page }) => {
+  const radios = modeSwitch(page).getByRole('radio')
+  await expect(radios).toHaveCount(3)
+  for (const [i, name] of ['只看我', '对照', '只看 AI'].entries()) {
+    await expect(radios.nth(i)).toHaveAccessibleName(name)
+    await expect(radios.nth(i)).toHaveAttribute('title', name)
+    await expect(radios.nth(i).locator('svg')).toBeVisible()
   }
-  await expect(body(page)).toHaveAttribute('contenteditable', 'false')
-  await page.getByRole('button', { name: '设置', exact: true }).click()
-  await page.getByRole('radio', { name: '淡化' }).check()
-  await openPage(page, 'sample')
-  await expect(first).toHaveCSS('opacity', '0.24')
-  await expect(first).toHaveCSS('filter', 'none')
-  await page.getByRole('button', { name: '设置', exact: true }).click()
-  await page.getByRole('radio', { name: '虚化' }).check()
-  await openPage(page, 'sample')
-  const third = page.locator('[data-id=p3]')
-  await third.click({ position: { x: 2, y: 14 } })
-  await expect(modeButton(page)).toHaveText('对照')
-  await expect(body(page)).toBeFocused()
-  await keys.insertText('定位')
-  await expect(third).toHaveText(/^定位/)
+  await currentMode(page).focus()
+  for (const [key, name] of [
+    ['ArrowLeft', '只看我'], ['ArrowRight', '对照'], ['End', '只看 AI'],
+    ['Home', '只看我'], ['ArrowLeft', '只看 AI'], ['ArrowRight', '只看我'],
+  ] as const) {
+    await page.keyboard.press(key)
+    await expect(currentMode(page)).toHaveAccessibleName(name)
+    await expect(currentMode(page)).toBeFocused()
+    await expect(modeSwitch(page).locator('[tabindex="0"]')).toHaveCount(1)
+  }
+  await body(page).dispatchEvent('compositionstart')
+  await page.keyboard.press('ArrowRight')
+  await expect(currentMode(page)).toHaveAccessibleName('只看我')
+  await body(page).dispatchEvent('compositionend')
+  await expect(currentMode(page)).toHaveAccessibleName('对照')
+  await expect(currentMode(page)).toBeFocused()
 })
 
-test('三种宽度下的对照与聚焦，按住、移出和取消，减少动态效果时淡化', async ({ page }) => {
+test('旧聚焦偏好按文稿迁移至对照，无润色批次也能恢复', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('readingMode:sample', 'focus-ai')
+    localStorage.setItem('readingMode:draft', 'focus-human')
+  })
+  await page.reload()
+  await expect(currentMode(page)).toHaveAccessibleName('对照')
+  await expect(page.locator('[data-ai-widget]')).toHaveCount(2)
+  await openPage(page, 'draft')
+  await expect(page.getByLabel('文稿路径')).toHaveText('空白稿')
+  await expect(currentMode(page)).toHaveAccessibleName('对照')
+  await expect(body(page)).toBeEditable()
+  await expect.poll(() => page.evaluate(() => ['sample', 'draft'].map(id => localStorage.getItem('readingMode:' + id))))
+    .toEqual(['compare', 'compare'])
+})
+
+test('左右拖动实时预览，释放时就近吸附，超出轨道时停在端点', async ({ page }) => {
+  const track = modeSwitch(page)
+  const thumb = track.locator(':scope > [aria-hidden=true]')
+  const middle = (await currentMode(page).boundingBox())!
+  const x = middle.x + middle.width / 2
+  const y = middle.y + middle.height / 2
+  const at = (step: number) => page.mouse.move(x + step * middle.width, y, { steps: 4 })
+  const offset = async () => ((await thumb.boundingBox())!.x - middle.x) / middle.width
+  await at(0)
+  await page.mouse.down()
+  await at(0.68)
+  expect(await offset()).toBeCloseTo(0.68, 1)
+  await expect(currentMode(page)).toHaveAccessibleName('对照')
+  await page.mouse.up()
+  await expect(currentMode(page)).toHaveAccessibleName('只看 AI')
+  await expect.poll(offset).toBeCloseTo(1)
+  await at(1)
+  await page.mouse.down()
+  await at(-0.23)
+  await page.mouse.up()
+  await expect(currentMode(page)).toHaveAccessibleName('对照')
+  await expect.poll(offset).toBeCloseTo(0)
+  await at(0)
+  await page.mouse.down()
+  await at(-3)
+  expect(await offset()).toBeCloseTo(-1)
+  await page.mouse.up()
+  await expect(currentMode(page)).toHaveAccessibleName('只看我')
+  await expect(body(page)).toBeFocused()
+})
+
+test.describe('触屏拖动开关', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } })
+
+  test('取消拖动回到原档，抬手后切换，轻触直接定位', async ({ page }) => {
+    const client = await page.context().newCDPSession(page)
+    const box = (await currentMode(page).boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    for (const type of ['touchCancel', 'touchEnd'] as const) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - box.width, y }] })
+      await expect(currentMode(page)).toHaveAccessibleName('对照')
+      await client.send('Input.dispatchTouchEvent', { type, touchPoints: [] })
+      await expect(currentMode(page)).toHaveAccessibleName(type === 'touchCancel' ? '对照' : '只看我')
+    }
+    await modeSwitch(page).getByRole('radio', { name: '只看 AI' }).tap()
+    await expect(currentMode(page)).toHaveAccessibleName('只看 AI')
+  })
+})
+
+test('三档与主题截图，顶栏在手机、平板、桌面均完整可见', async ({ page }) => {
+  const track = modeSwitch(page)
   for (const width of [1440, 768, 375]) {
     await page.setViewportSize({ width, height: 840 })
     await page.emulateMedia({ colorScheme: width === 768 ? 'dark' : 'light' })
+    await expect(track).toBeInViewport({ ratio: 1 })
+    const box = (await track.boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(96)
+    expect(box.width).toBeLessThanOrEqual(108)
+    expect(box.height).toBeGreaterThanOrEqual(30)
+    expect(box.height).toBeLessThanOrEqual(32)
     if (width === 1440) {
       await switchMode(page, '只看我')
+      await expect(page.locator('[data-ai-widget]')).toHaveCount(0)
       await capture(page, 'writing-1440')
+      await capture(page, 'switch-human-light-1440')
+      await switchMode(page, '只看 AI')
+      await capture(page, 'switch-ai-light-1440')
+      await switchMode(page, '对照')
     }
-    await switchMode(page, '对照')
     await expect(page.getByText(/非实时模型输出/)).toBeVisible()
     await capture(page, width === 768 ? 'dark-compare-768' : 'compare-' + width)
-    await switchMode(page, '聚焦我')
-    await capture(page, 'focus-' + width)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-    if (width === 1440) continue
-    const hold = page.getByRole('button', { name: '按住对照' })
-    const ai = page.locator('[data-group-id=g1]')
-    await hold.hover()
-    await page.mouse.down()
-    await expect(ai).toHaveCSS('filter', 'none')
-    await page.mouse.move(20, 200)
-    await expect(ai).toHaveCSS('filter', 'blur(3px)')
-    await page.mouse.up()
-    await hold.dispatchEvent('pointerdown')
-    await expect(ai).toHaveCSS('filter', 'none')
-    await hold.dispatchEvent('pointercancel')
-    await expect(ai).toHaveCSS('filter', 'blur(3px)')
+    if (width === 1440) {
+      await capture(page, 'switch-compare-light-1440')
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await capture(page, 'switch-compare-dark-1440')
+    }
+    if (width === 375) await capture(page, 'switch-compare-375')
   }
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect(page.locator('[data-group-id=g1]')).toHaveCSS('opacity', '0.24')
-  await expect(page.locator('[data-group-id=g1]')).toHaveCSS('transition-duration', /^0s(, 0s)*$/)
 })
 
 test('长文跨视图保留可见光标段落及相对页顶的偏移', async ({ page }) => {
@@ -94,41 +142,13 @@ test('长文跨视图保留可见光标段落及相对页顶的偏移', async ({
   await third.click({ position: { x: 3, y: 16 } })
   const top = async () => (await third.boundingBox())!.y
   const before = await top()
-  for (const name of ['只看我', '聚焦我', '聚焦 AI', '对照', '只看 AI', '对照']) {
+  for (const name of ['只看我', '对照', '只看 AI', '对照']) {
     await switchMode(page, name)
     if (name !== '只看 AI') await expect.poll(async () => Math.abs(await top() - before)).toBeLessThan(2)
   }
-  for (const name of ['只看我', '对照', '只看 AI', '聚焦我']) {
+  for (const name of ['只看我', '对照', '只看 AI', '只看我']) {
     await switchMode(page, name)
     await page.locator('main').evaluate(node => Promise.allSettled(node.getAnimations({ subtree: true }).map(a => a.finished)))
     if (name !== '只看 AI') expect(Math.abs(await top() - before)).toBeLessThan(2)
   }
-})
-
-test.describe('触屏按住对照', () => {
-  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } })
-
-  test('按下、移出与抬起后恢复聚焦，输入法组合时忽略透视', async ({ page }) => {
-    await switchMode(page, '聚焦我')
-    const ai = page.locator('[data-group-id=g1]')
-    await body(page).dispatchEvent('compositionstart')
-    await page.keyboard.down('Alt')
-    await expect(ai).toHaveCSS('filter', 'blur(3px)')
-    await page.keyboard.up('Alt')
-    await body(page).dispatchEvent('compositionend')
-    const client = await page.context().newCDPSession(page)
-    const hold = (await page.getByRole('button', { name: '按住对照' }).boundingBox())!
-    const x = hold.x + hold.width / 2
-    const y = hold.y + hold.height / 2
-    for (const move of [false, true]) {
-      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
-      await expect(ai).toHaveCSS('filter', 'none')
-      if (move) {
-        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 150 }] })
-        await expect(ai).toHaveCSS('filter', 'blur(3px)')
-      }
-      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      await expect(ai).toHaveCSS('filter', 'blur(3px)')
-    }
-  })
 })

@@ -1,32 +1,48 @@
-.description {
-  display: block;
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 2px;
-}
-.hold {
-  display: none;
-  position: fixed;
-  right: 20px;
-  bottom: max(20px, env(safe-area-inset-bottom));
-  z-index: 3;
-  font: var(--small) / 1.5 var(--controls);
-  min-height: 42px;
-  padding: 0 16px;
-  background: var(--paper);
+.track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  flex: none;
+  width: 102px;
+  height: 32px;
+  padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  touch-action: none;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--paper));
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
+  cursor: pointer;
 }
-.hold:enabled:hover, .hold[aria-pressed="true"] {
-  background: var(--paper);
-  border-color: var(--accent);
+
+.slider {
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / 3);
+  border-radius: 7px;
+  background: light-dark(var(--paper), #414940);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 9%), inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
+  transition: transform 220ms var(--ease-editorial);
+  pointer-events: none;
 }
-@media (any-pointer: coarse), (width <= 768px) {
-  .hold { display: inline-flex; }
+.slider[data-dragging=true] { transition-duration: 0ms; }
+@media (prefers-reduced-motion: reduce) {
+  .slider { transition-duration: 0ms; }
 }
+
+.track button {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 7px;
+  transition: color var(--duration);
+}
+.track button:enabled:hover, .track button[aria-checked=true] {
+  background: transparent;
+  color: var(--accent);
+}
+.track button:focus-visible { outline-offset: 0; }
 
 .polish {
   display: grid;
@@ -39,40 +55,20 @@
 .manuscript:not([hidden]) { display: flex; flex-direction: column; }
 .manuscript > * { min-width: 0; }
 .manuscript {
-  --obscure: blur(3px);
-  --opacity: 0.56;
   --fold: var(--motion-open);
-  --focus: filter var(--motion-mode) var(--ease-editorial),
-    opacity var(--motion-mode) var(--ease-editorial), color var(--motion-mode) var(--ease-editorial);
 }
-.manuscript :global(.ProseMirror) > :not(.polish) {
-  transition: var(--focus), margin-bottom var(--motion-mode) var(--ease-editorial);
+.manuscript :global(.ProseMirror) > p {
+  transition: margin-bottom var(--motion-mode) var(--ease-editorial);
 }
 .manuscript .polish {
   user-select: none;
   -webkit-user-select: none;
-  transition: var(--focus), grid-template-rows var(--fold) var(--ease-editorial),
+  opacity: 0.68;
+  transition: opacity var(--motion-mode) var(--ease-editorial), grid-template-rows var(--fold) var(--ease-editorial),
     margin-bottom var(--fold) var(--ease-editorial), transform var(--fold) var(--ease-editorial);
 }
-.manuscript[data-mode="compare"] .polish, .manuscript[data-peek="true"] .polish {
-  opacity: 0.68;
-}
-.manuscript:not([data-mode="human-only"]) p:has(+ [data-ai-widget]) { margin-bottom: 0.35em; }
+.manuscript[data-mode="compare"] p:has(+ [data-ai-widget]) { margin-bottom: 0.35em; }
 .manuscript:has(+ .source) :global(.ProseMirror) { min-height: auto; }
-:global([data-focus-effect="dim"]) .manuscript {
-  --obscure: none;
-  --opacity: 0.24;
-}
-@media (prefers-reduced-motion: reduce) {
-  .manuscript { --obscure: none; --opacity: 0.24; }
-}
-.manuscript :global(.ProseMirror) > [aria-hidden="true"] {
-  filter: var(--obscure);
-  opacity: var(--opacity);
-  user-select: none;
-}
-.manuscript[data-mode="focus-ai"] :global(.ProseMirror) { cursor: text; }
-.manuscript [aria-hidden="true"] a { interactivity: inert; pointer-events: none; }
 .manuscript[data-mode="human-only"] { --fold: var(--motion-close); }
 .manuscript[data-mode="human-only"] .polish[data-ai-widget],
 .manuscript[data-opening] .polish[data-ai-widget] {
@@ -80,7 +76,6 @@
   opacity: 0;
   transform: translateY(-4px);
   margin-bottom: 0;
-  filter: none;
 }
 .manuscript[data-opening] .polish[data-ai-widget] { transform: translateY(-6px); }
 .note, .source, .empty {

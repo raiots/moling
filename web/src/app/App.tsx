@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { createDocument, loadDocuments, loadLibrary, readDocument } from '../data/client'
 import { WritingSession } from '../data/session'
 import { useReading } from '../review/useReading'
-import { HoldCompare } from '../review/ModeMenu'
 import { ManuscriptEditor, useManuscript } from '../editor/ManuscriptEditor'
 import { AiReviewView } from '../review/AiReviewView'
 import { SettingsView } from '../settings/SettingsView'
@@ -87,7 +86,6 @@ function WritingPage({ session }: { session: WritingSession }) {
   }, [session])
 
   return <Navigation reading={reading} session={session} state={state}>
-    {editing && reading.focused && <HoldCompare reading={reading} />}
     {(status === '版本冲突' || error) && <div role="alert" className={styles.notice}>
       {error}
       {status === '版本冲突' && <>

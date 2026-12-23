@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { capture as captureReview } from './reviewHelpers'
 import { path, row, test, tree, viewButton } from './treeFixture'
 
 const settings = (page: Page) => page.getByRole('button', { name: '设置', exact: true })
@@ -73,23 +74,22 @@ test('设置页保留文稿树，偏好即时生效并在下次启动恢复，MC
   const radio = (name: string) => page.getByRole('radio', { name })
   await expect(radio('跟随系统')).toBeChecked()
   const root = page.locator('html')
-  for (const [theme, effect, label, focus] of [['light', 'blur', '浅色', '虚化'], ['dark', 'dim', '深色', '淡化']] as const) {
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['主题外观', 'MCP 与访问令牌'])
+  await expect(page.getByRole('radiogroup')).toHaveCount(1)
+  await expect(page.getByRole('main')).not.toContainText(/聚焦效果|虚化|淡化/)
+  await captureReview(page, 'settings-clean-1440')
+  for (const [theme, label] of [['light', '浅色'], ['dark', '深色']] as const) {
     await radio(label).check()
-    await radio(focus).check()
     await expect(root).toHaveAttribute('data-theme', theme)
-    await expect(root).toHaveAttribute('data-focus-effect', effect)
     await expect(root).toHaveCSS('color-scheme', theme)
     await capture(page, 'settings-' + theme + '-1440')
     await page.reload()
     await expect(root).toHaveAttribute('data-theme', theme)
-    await expect(root).toHaveAttribute('data-focus-effect', effect)
     await settings(page).click()
     await expect(radio(label)).toBeChecked()
-    await expect(radio(focus)).toBeChecked()
   }
   await radio('跟随系统').check()
   await expect(root).not.toHaveAttribute('data-theme')
-  await expect(root).toHaveAttribute('data-focus-effect', 'dim')
 })
 
 test('页面菜单仅归档，搜索框无原生清除图标，点击清空后恢复输入焦点', async ({ page }) => {

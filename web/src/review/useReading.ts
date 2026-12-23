@@ -1,31 +1,31 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/core'
 import type { WritingSession } from '../data/session'
-import { canEdit, readingMode, type Mode } from '../domain/review'
+import { canEdit, isLegacyMode, readingMode, type Mode } from '../domain/review'
 import { rememberPosition } from '../editor/readingAnchor'
 import { updateReview } from '../editor/reviewPlugin'
-import { usePeek } from './usePeek'
 
 export type Reading = ReturnType<typeof useReading>
-type Point = { left: number; top: number }
+type FocusTarget = 'editor' | 'switch'
 
 export function useReading(editor: Editor, session: WritingSession, state: ReturnType<WritingSession['get']>) {
-  const { source, load, composing } = state
+  const { source, load } = state
   const storageKey = 'readingMode:' + source.docId
   const [choice, setChoice] = useState<{ storageKey: string; mode: Mode }>()
   const saved = useMemo(() => localStorage.getItem(storageKey), [storageKey])
   const preferred = choice?.storageKey === storageKey ? choice.mode : readingMode(saved, source.runs)
   const mode = source.reviewStatus === 'pending' ? 'human-only' : preferred
-  const focused = mode === 'focus-human' || mode === 'focus-ai'
-  const { peek, setPeek } = usePeek(state.view === 'doc' && focused && !composing)
+  useEffect(() => {
+    if (isLegacyMode(saved) && localStorage.getItem(storageKey) === saved) localStorage.setItem(storageKey, 'compare')
+  }, [saved, storageKey])
   const restore = useRef<(() => ReturnType<typeof rememberPosition>) | null>(null)
   const previous = useRef({ mode, load })
   const manuscript = useRef<{ load: number; top: number; position: ReturnType<typeof rememberPosition> } | null>(null)
-  const pending = useRef<Mode | null>(null)
+  const pending = useRef<{ next: Mode; focus: FocusTarget } | null>(null)
 
-  function select(next: Mode, point?: Point) {
+  function select(next: Mode, focus: FocusTarget = 'editor') {
     if (session.get().composing) {
-      pending.current = next
+      pending.current = { next, focus }
       return
     }
     if (next === mode) return
@@ -35,22 +35,16 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
     restore.current = () => {
       position()
       manuscript.current = next === 'ai-only' ? { load, top: scrollY, position } : null
-      if (!canEdit(next)) return position
-      if (point) {
-        const hit = editor.view.posAtCoords(point)
-        if (hit) editor.commands.setTextSelection(hit.pos)
-      }
-      editor.view.focus()
+      if (focus === 'editor' && canEdit(next)) editor.view.focus()
       return position
     }
-    setPeek(false)
     localStorage.setItem(storageKey, next)
     setChoice({ storageKey, mode: next })
   }
 
   function endComposition() {
     session.compose(false)
-    if (pending.current) select(pending.current)
+    if (pending.current) select(pending.current.next, pending.current.focus)
     pending.current = null
   }
 
@@ -58,12 +52,12 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
     const from = previous.current.load === load ? previous.current.mode : mode
     previous.current = { mode, load }
     const article = editor.view.dom.closest('article')!
-    const opening = from === 'human-only' && !mode.endsWith('-only')
+    const opening = from === 'human-only' && mode === 'compare'
     const closing = mode === 'human-only' && !!article.querySelector('[data-ai-widget]') &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches
     article.toggleAttribute('data-returning', from === 'ai-only' && mode !== from)
     article.toggleAttribute('data-opening', opening)
-    const settings = { mode, runs: source.runs, peek, readOnly: source.reviewStatus === 'pending' }
+    const settings = { mode, runs: source.runs, readOnly: source.reviewStatus === 'pending' }
     updateReview(editor, { ...settings, closing })
     if (opening) {
       void article.offsetHeight
@@ -99,7 +93,7 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
       controller.abort()
       cancelAnimationFrame(frame)
     }
-  }, [editor, load, mode, source.runs, source.reviewStatus, peek])
+  }, [editor, load, mode, source.runs, source.reviewStatus])
 
-  return { mode, select, focused, peek, setPeek, endComposition }
+  return { mode, select, endComposition }
 }

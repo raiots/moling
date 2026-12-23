@@ -8,10 +8,17 @@ const runs = sample.runs as Run[]
 const doc = sample.humanDoc
 
 test('有效偏好优先，默认按批次选择阅读模式', () => {
+  expect(modes).toEqual(['human-only', 'compare', 'ai-only'])
+  expect(readingMode('unknown', draft.runs)).toBe('human-only')
   expect(readingMode(null, draft.runs)).toBe('human-only')
   expect(readingMode(null, runs)).toBe('compare')
   expect(readingMode('unknown', runs)).toBe('compare')
   for (const mode of modes) expect(readingMode(mode, runs)).toBe(mode)
+})
+
+test.each(['focus-human', 'focus-ai'])('旧偏好 %s 在有无润色稿时都迁移到对照', mode => {
+  expect(readingMode(mode, draft.runs)).toBe('compare')
+  expect(readingMode(mode, runs)).toBe('compare')
 })
 
 test('重复原文只按 ID 关联，第三段修改独立失效并保留旧稿', () => {

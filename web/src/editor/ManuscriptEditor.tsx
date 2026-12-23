@@ -60,7 +60,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
       window.removeEventListener('keyup', track, true)
     }
   }, [])
-  const { mode, peek, select } = reading
+  const { mode, select } = reading
   const hidden = mode === 'ai-only'
   const editable = canEdit(mode) && state.source.reviewStatus !== 'pending'
   const memo = state.source.kind === 'memo'
@@ -81,7 +81,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
 
   return <>
     <article hidden={hidden} inert={hidden} aria-hidden={hidden || undefined}
-      data-mode={mode} className={review.manuscript} data-peek={peek}
+      data-mode={mode} className={review.manuscript}
       onFocusCapture={e => e.currentTarget.toggleAttribute('data-tab-focus', tab.current)}
       onPointerDownCapture={e => e.currentTarget.removeAttribute('data-tab-focus')}
       onKeyDownCapture={e => e.currentTarget.removeAttribute('data-tab-focus')}
@@ -95,10 +95,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
             editor.commands.focus('start')
           }
         }} />}
-      <EditorContent editor={editor} onClickCapture={event => {
-        if (mode !== 'focus-ai' || (event.target as Element).closest('[data-ai-widget]')) return
-        select('compare', { left: event.clientX, top: event.clientY })
-      }} onKeyDownCapture={event => {
+      <EditorContent editor={editor} onKeyDownCapture={event => {
         if (!editable || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
         const { empty, from } = editor.state.selection
         if (!memo && event.key === 'ArrowUp' && empty && from === 1 && !event.shiftKey &&
@@ -111,7 +108,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
     </article>
     {editable && state.view === 'doc' && <SelectionToolbar editor={editor} composing={state.composing} />}
     {hidden && <AiOnlyView draft={state.draft} runs={runs} back={() => select('human-only')} />}
-    {!hidden && mode !== 'human-only' && runs.length > 0 &&
+    {mode === 'compare' && runs.length > 0 &&
       <ReviewSource runs={runs}>
         {unlinked > 0 && <button onClick={() => select('ai-only')}>{unlinked} 条待重新关联，查看润色</button>}
       </ReviewSource>}

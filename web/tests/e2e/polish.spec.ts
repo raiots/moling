@@ -79,7 +79,7 @@ test('三级路径与缩进高亮，点击祖先回到示例，精简菜单仅�
   await page.keyboard.press('Escape')
   await nav.getByRole('button', { name: sample.title }).click()
   await expect(row(page, 'sample').getByRole('link')).toHaveAttribute('aria-current', 'true')
-  await expect(page.getByRole('button', { name: /^阅读模式/ })).toHaveText('对照')
+  await expect(page.getByRole('radio', { name: '对照' })).toBeChecked()
   await more(page).click()
   const menu = page.getByRole('menu')
   await expect(menu.getByRole('menuitem')).toHaveText(['导出 Markdown'])

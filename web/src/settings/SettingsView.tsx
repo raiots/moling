@@ -1,48 +1,23 @@
-import { useId, useState } from 'react'
-import { readPreferences, setFocusEffect, setTheme } from './preferences'
+import { useState } from 'react'
+import { readPreferences, setTheme } from './preferences'
 import styles from './Settings.module.css'
 
-type ChoiceProps<T extends string> = {
-  label: string
-  options: [T, string][]
-  value: T
-  onChange: (value: T) => void
-  description?: string
-}
-
-function Choice<T extends string>({ label, options, value, onChange, description }: ChoiceProps<T>) {
-  const id = useId()
-  return <div className={styles.row}>
-    <span id={id}>{label}</span>
-    <div className={styles.options} role="radiogroup" aria-labelledby={id} aria-describedby={description}>
-      {options.map(([key, text]) => <label key={key}>
-        <input type="radio" name={id} value={key} checked={value === key} onChange={() => onChange(key)} />
-        <span>{text}</span>
-      </label>)}
-    </div>
-  </div>
-}
+const themes = [['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']] as const
 
 export function SettingsView() {
   const [preferences, setPreferences] = useState(readPreferences)
-  const effectHint = useId()
   return <section className={styles.settings} aria-label="设置">
     <h1>设置</h1>
-    <h2>外观与阅读</h2>
-    <Choice label="主题外观" options={[['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']]}
-      value={preferences.theme} onChange={theme => {
-        setTheme(theme)
-        setPreferences({ ...preferences, theme })
-      }} />
-    <Choice label="聚焦效果" options={[['blur', '虚化'], ['dim', '淡化']]} description={effectHint}
-      value={preferences.focusEffect} onChange={focusEffect => {
-        setFocusEffect(focusEffect)
-        setPreferences({ ...preferences, focusEffect })
-      }} />
-    <p id={effectHint} className={styles.hint}>
-      聚焦时，另一版文字会虚化 3 px，或淡化至 24% 不透明度。
-      <span>系统已开启减少动态效果，当前使用淡化。</span>
-    </p>
+    <h2 id="theme-heading">主题外观</h2>
+    <div className={styles.options} role="radiogroup" aria-labelledby="theme-heading">
+      {themes.map(([theme, label]) => <label key={theme}>
+        <input type="radio" name="theme" value={theme} checked={preferences.theme === theme} onChange={() => {
+          setTheme(theme)
+          setPreferences({ theme })
+        }} />
+        <span>{label}</span>
+      </label>)}
+    </div>
     <h2>MCP 与访问令牌</h2>
     <p>当前演示仅监听本机回环地址，未启用 MCP、身份认证和外部访问令牌。</p>
     <p className={styles.hint}>

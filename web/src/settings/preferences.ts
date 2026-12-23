@@ -1,12 +1,8 @@
 export type Theme = 'system' | 'light' | 'dark'
-export type FocusEffect = 'blur' | 'dim'
 
-export function readPreferences(): { theme: Theme; focusEffect: FocusEffect } {
+export function readPreferences(): { theme: Theme } {
   const theme = localStorage.getItem('theme')
-  return {
-    theme: theme === 'light' || theme === 'dark' ? theme : 'system',
-    focusEffect: localStorage.getItem('focusEffect') === 'dim' ? 'dim' : 'blur',
-  }
+  return { theme: theme === 'light' || theme === 'dark' ? theme : 'system' }
 }
 
 function applyTheme(theme: Theme) {
@@ -20,13 +16,6 @@ export function setTheme(value: Theme) {
   applyTheme(value)
 }
 
-export function setFocusEffect(value: FocusEffect) {
-  localStorage.setItem('focusEffect', value)
-  document.documentElement.dataset.focusEffect = value
-}
-
 export function applyPreferences() {
-  const { theme, focusEffect } = readPreferences()
-  applyTheme(theme)
-  document.documentElement.dataset.focusEffect = focusEffect
+  applyTheme(readPreferences().theme)
 }

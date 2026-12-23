@@ -6,7 +6,7 @@ import type { Run } from '../domain/document'
 import { canEdit, projectAiOnly, type Mode, type PolishOutput } from '../domain/review'
 import { renderPolish } from '../review/polishBlock'
 
-type Settings = { mode: Mode; runs: Run[]; peek: boolean; closing?: boolean; readOnly?: boolean }
+type Settings = { mode: Mode; runs: Run[]; closing?: boolean; readOnly?: boolean }
 type State = Settings & { decorations: DecorationSet; unlinked: number }
 const key = new PluginKey<State>('polish')
 
@@ -32,24 +32,18 @@ function widget(at: number, output: PolishOutput, hidden: boolean) {
   })
 }
 
-function decorate(doc: Node, { mode, runs, peek, closing }: Settings) {
-  if (mode === 'human-only' && !closing || mode === 'ai-only') return { decorations: DecorationSet.empty, unlinked: 0 }
+function decorate(doc: Node, { mode, runs, closing }: Settings) {
+  if (!runs.length || (mode !== 'compare' && !closing)) return { decorations: DecorationSet.empty, unlinked: 0 }
   let unlinked = 0
   const decorations: Decoration[] = []
   const ends = new Map<string, number>()
   doc.forEach((node, offset) => {
-    const end = offset + node.nodeSize
-    if (node.type.name === 'paragraph') ends.set(node.attrs.id, end)
-    if (mode === 'focus-ai' && !peek) {
-      decorations.push(Decoration.node(offset, end, { 'aria-hidden': 'true' }))
-    }
+    if (node.type.name === 'paragraph') ends.set(node.attrs.id, offset + node.nodeSize)
   })
-  if (runs.length) {
-    for (const output of projectAiOnly(doc.toJSON(), runs)) {
-      const end = output.sourceId && ends.get(output.sourceId)
-      if (end) decorations.push(widget(end, output, !!closing || mode === 'focus-human' && !peek))
-      else unlinked++
-    }
+  for (const output of projectAiOnly(doc.toJSON(), runs)) {
+    const end = output.sourceId && ends.get(output.sourceId)
+    if (end) decorations.push(widget(end, output, !!closing))
+    else unlinked++
   }
   return { decorations: DecorationSet.create(doc, decorations), unlinked }
 }
@@ -60,7 +54,7 @@ export const ReviewPlugin = Extension.create({
     return [new Plugin<State>({
       key,
       state: {
-        init: () => ({ mode: 'human-only', runs: [], peek: false, decorations: DecorationSet.empty, unlinked: 0 }),
+        init: () => ({ mode: 'human-only', runs: [], decorations: DecorationSet.empty, unlinked: 0 }),
         apply(tr, previous) {
           const settings: Settings | undefined = tr.getMeta(key)
           if (!settings && !tr.docChanged) return previous
@@ -81,9 +75,7 @@ export const ReviewPlugin = Extension.create({
 
 export function updateReview(editor: Editor, settings: Settings) {
   editor.view.dispatch(editor.state.tr.setMeta(key, settings).setMeta('addToHistory', false))
-  // 透视时复用装饰节点，保留过渡动画与旧版展开状态。
-  const hidden = settings.closing || settings.mode === 'focus-human' && !settings.peek
-  editor.view.dom.querySelectorAll<HTMLElement>('[data-ai-widget]').forEach(block => hidePolish(block, hidden))
+  editor.view.dom.querySelectorAll<HTMLElement>('[data-ai-widget]').forEach(block => hidePolish(block, !!settings.closing))
 }
 
 export function unlinkedCount(editor: Editor) {

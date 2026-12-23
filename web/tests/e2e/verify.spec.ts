@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { body, save, test, title } from './helpers'
-import { capture, openSample, switchMode } from './reviewHelpers'
+import { capture, modeSwitch, openSample, switchMode } from './reviewHelpers'
 
 test('空白稿自动聚焦与鼠标点击只显示光标，Tab 和反向 Tab 显示焦点', async ({ page }) => {
   await page.goto('/')
@@ -35,72 +35,21 @@ test('清空样例标题后只看 AI 显示默认标题与来源说明', async (
   await expect(page.locator('section footer')).toContainText('非实时模型输出')
 })
 
-test('两种聚焦保留节点，浮钮位于右下角，空格与回车按住透视，文末可滚至按钮上方', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 840 })
-  await openSample(page)
-  await switchMode(page, '聚焦 AI')
-  await expect(page.locator('[data-id=p1]')).toHaveCSS('filter', 'blur(3px)')
-  await capture(page, 'focus-ai-1440')
-  const hold = page.getByRole('button', { name: '按住对照' })
-  await expect(hold).toBeHidden()
+test('手机深色长文可滚至文末，未保存时顶栏控件完整可见', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 840 })
   await page.emulateMedia({ colorScheme: 'dark' })
-  for (const mode of ['聚焦 AI', '聚焦我']) {
-    if (mode === '聚焦我') await switchMode(page, mode)
-    const hidden = page.locator(mode === '聚焦我' ? '[data-group-id=g1]' : '[data-id=p1]')
-    const original = await hidden.elementHandle()
-    await expect(hidden).toHaveCSS('filter', 'blur(3px)')
-    await expect(hidden).toHaveCSS('transition-property', /^filter, opacity, color/)
-    await expect(hidden).toHaveCSS('transition-duration', /^0.28s, 0.28s, 0.28s/)
-    await expect(hold).toHaveCSS('position', 'fixed')
-    await expect(page.getByRole('banner').getByText('按住对照')).toHaveCount(0)
-    const box = (await hold.boundingBox())!
-    expect(box.height).toBeGreaterThanOrEqual(40)
-    expect(box.x + box.width).toBe(355)
-    expect(box.y + box.height).toBe(820)
-    const manuscript = (await body(page).boundingBox())!
-    expect(manuscript.y + manuscript.height).toBeLessThan(box.y)
-    if (mode === '聚焦我') await capture(page, 'dark-focus-375')
-    await hold.focus()
-    for (const key of ['Space', 'Enter']) {
-      await page.keyboard.down(key)
-      await expect(hidden).toHaveCSS('filter', 'none')
-      await expect(hidden).not.toHaveAttribute('aria-hidden', 'true')
-      await expect(hidden).not.toHaveAttribute('inert', '')
-      await page.keyboard.up(key)
-      await expect(hidden).toHaveCSS('filter', 'blur(3px)')
-      await expect(hidden).toHaveAttribute('aria-hidden', 'true')
-      if (mode === '聚焦我') await expect(hidden).toHaveAttribute('inert', '')
-      expect(await original!.evaluate(node => node.isConnected)).toBe(true)
-    }
-  }
+  await openSample(page)
+  await expect(page.getByRole('button', { name: '按住对照' })).toHaveCount(0)
   await page.locator('[data-id=p2]').click()
   await page.keyboard.insertText('连续记录每个测点的变化。'.repeat(70))
   await expect(page.getByRole('status')).toHaveText('未保存更改')
   await expect(page.getByRole('banner')).toBeInViewport({ ratio: 1 })
+  await expect(modeSwitch(page)).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: '更多操作' })).toBeInViewport({ ratio: 1 })
   await save(page)
   await page.mouse.wheel(0, 100000)
   await expect(page.locator('footer')).toBeInViewport({ ratio: 1 })
-  const footer = (await page.locator('footer').boundingBox())!
-  expect(footer.y + footer.height).toBeLessThan((await hold.boundingBox())!.y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-})
-
-test('展开的旧版在按住和松开 Alt 后仍保留，虚化时退出键盘和辅助技术读取路径', async ({ page }) => {
-  await openSample(page)
-  await page.locator('[data-id=p3]').click()
-  await page.keyboard.insertText('修改')
-  const group = page.locator('[data-group-id=g2]')
-  await group.getByRole('button', { name: '查看旧版' }).click()
-  await switchMode(page, '聚焦我')
-  await expect(group).toHaveAttribute('inert', '')
-  await expect(group.getByRole('button')).toHaveCount(0)
-  await page.keyboard.down('Alt')
-  await expect(group.getByRole('button', { name: '收起旧版' })).toBeVisible()
-  await page.keyboard.up('Alt')
-  await expect(group).toHaveAttribute('inert', '')
-  await switchMode(page, '对照')
-  await expect(group.getByRole('button', { name: '收起旧版' })).toBeVisible()
 })
 
 test('真实滚轮滚动长文，顶栏在 8 px 后出现细线且不改变高度', async ({ page }) => {

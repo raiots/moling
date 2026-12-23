@@ -1,4 +1,4 @@
-import { ModeMenu } from '../review/ModeMenu'
+import { ModeSwitch } from '../review/ModeSwitch'
 import type { Reading } from '../review/useReading'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
@@ -112,7 +112,7 @@ export function Navigation({ session, state, reading, children }: Props & { chil
         {editing && <div role="status">{status === '保存失败'
           ? <button onClick={() => session.save()}>保存失败，重试</button>
           : pending ? '待确认' : status}</div>}
-        {editing && !memo && !pending && <ModeMenu reading={reading} />}
+        {editing && !memo && !pending && <ModeSwitch reading={reading} />}
         {editing && !pending && <Menu.Root modal={false}>
           <Menu.Trigger aria-label="更多操作" className={styles.more}>⋯</Menu.Trigger>
           <Menu.Portal>

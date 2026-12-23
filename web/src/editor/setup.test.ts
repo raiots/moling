@@ -11,7 +11,7 @@ import { extensions } from './setup'
 
 let editor: Editor
 function switchMode(mode: Mode) {
-  updateReview(editor, { mode, peek: false, runs: sample.runs as Run[] })
+  updateReview(editor, { mode, runs: sample.runs as Run[] })
 }
 
 function pairs() {
@@ -85,7 +85,7 @@ test('重复段落粘贴生成新 ID，过滤脚本、事件与危险协议', ()
   expect(ids()).toEqual(['p1', 'p2', 'p3'])
 })
 
-test('五种模式仅更新视图，保持版本、正文、选区、撤销和重做记录', () => {
+test('三种模式仅更新视图，保持版本、正文、选区、撤销和重做记录', () => {
   let revisions = 0
   editor.on('update', () => { revisions++ })
   editor.commands.setTextSelection(5)
@@ -104,7 +104,7 @@ test('五种模式仅更新视图，保持版本、正文、选区、撤销和�
     expect(editor.state.selection.eq(selection)).toBe(true)
     expect(revisions).toBe(version)
     expect([undoDepth(editor.state), redoDepth(editor.state)]).toEqual([1, 1])
-    expect(pairs()).toHaveLength(mode.endsWith('-only') ? 0 : 2)
+    expect(pairs()).toHaveLength(mode === 'compare' ? 2 : 0)
   }
   editor.commands.undo()
   expect(editor.getJSON()).toEqual(sample.humanDoc)
@@ -118,7 +118,7 @@ test('收起期间润色立即隐藏并退出交互，清理后保持正文与�
   const original = editor.view.dom.querySelector<HTMLElement>('[data-ai-widget]')!
   expect(original.getAttribute('aria-label')).toBe('AI 润色')
   expect(original.textContent).not.toMatch(/^AI/)
-  updateReview(editor, { mode: 'human-only', peek: false, runs: sample.runs as Run[], closing: true })
+  updateReview(editor, { mode: 'human-only', runs: sample.runs as Run[], closing: true })
   expect(original.inert).toBe(true)
   expect(original.getAttribute('aria-hidden')).toBe('true')
   switchMode('human-only')

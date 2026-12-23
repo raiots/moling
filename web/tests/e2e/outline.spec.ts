@@ -71,7 +71,7 @@ test('各视图高亮互斥，返回原稿保留编辑器、选区、阅读位�
     await expect(row(page, 'sensor-grid')).toBeVisible()
     const header = page.getByRole('banner')
     await expect(header.getByRole('status')).toHaveCount(0)
-    await expect(header.getByRole('button', { name: /^阅读模式/ })).toHaveCount(0)
+    await expect(header.getByRole('radiogroup', { name: '阅读模式' })).toHaveCount(0)
     await expect(header.getByRole('button', { name: '更多操作' })).toHaveCount(0)
     await expect(header.getByText('⋯')).toHaveCount(0)
     await row(page, 'draft').getByRole('link').click()

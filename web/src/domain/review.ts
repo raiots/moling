@@ -2,16 +2,21 @@ import type { JSONContent } from '@tiptap/core'
 import type { Run } from './document'
 import { paragraphDigestSync } from './digest'
 
-export const modes = ['human-only', 'focus-human', 'compare', 'focus-ai', 'ai-only'] as const
+export const modes = ['human-only', 'compare', 'ai-only'] as const
 export type Mode = typeof modes[number]
 export type PolishStatus = 'fresh' | 'stale' | 'unlinked' | 'ambiguous'
 
+export function isLegacyMode(saved: string | null) {
+  return saved === 'focus-human' || saved === 'focus-ai'
+}
+
 export function readingMode(saved: string | null, runs: Run[]): Mode {
+  if (isLegacyMode(saved)) return 'compare'
   return modes.find(mode => mode === saved) ?? (runs.length ? 'compare' : 'human-only')
 }
 
 export function canEdit(mode: Mode) {
-  return mode !== 'ai-only' && mode !== 'focus-ai'
+  return mode !== 'ai-only'
 }
 
 export function resolvePolishState(doc: JSONContent, runs: Run[]) {

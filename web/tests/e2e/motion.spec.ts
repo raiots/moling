@@ -1,10 +1,13 @@
 import { expect } from '@playwright/test'
 import { test } from './helpers'
-import { openSample, switchMode } from './reviewHelpers'
+import { modeSwitch, openSample, switchMode } from './reviewHelpers'
 
 test('原稿和润色同排，展开和收起期间原稿逐步移动，退出后清理装饰', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 840 })
   await openSample(page)
+  const thumb = modeSwitch(page).locator(':scope > [aria-hidden=true]')
+  await expect(thumb).toHaveCSS('transition-duration', '0.22s')
+  await expect(thumb).toHaveCSS('transition-timing-function', 'cubic-bezier(0.22, 1, 0.36, 1)')
   const ai = page.locator('[data-ai-widget=true][data-group-id=g1]')
   await expect(ai).toHaveAttribute('aria-label', 'AI 润色')
   await expect(ai).toHaveAttribute('data-output-id', 'a1')
@@ -42,9 +45,6 @@ test('原稿和润色同排，展开和收起期间原稿逐步移动，退出�
   expect(during).toBeGreaterThan(end)
   expect(during).toBeLessThan(start)
   await expect.poll(y).toBe(start)
-  await switchMode(page, '聚焦 AI')
-  await expect(ai).toHaveCSS('opacity', '1')
-  await expect(ai).toHaveCSS('color', 'rgb(41, 43, 40)')
   await switchMode(page, '只看 AI')
   await expect(page.locator('section [data-group-id=g1]')).toHaveCSS('opacity', '1')
   await expect(page.locator('section')).toHaveCSS('animation-duration', '0.24s')
@@ -52,6 +52,7 @@ test('原稿和润色同排，展开和收起期间原稿逐步移动，退出�
   await expect(page.locator('article')).toHaveCSS('animation-duration', '0.24s')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await switchMode(page, '只看我')
+  await expect(thumb).toHaveCSS('transition-duration', '0s')
   expect(await page.locator('[data-ai-widget]').count()).toBe(0)
   await switchMode(page, '对照')
   expect(await ai.evaluate(node => node.getAnimations().length)).toBe(0)
