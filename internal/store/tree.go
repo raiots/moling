@@ -46,7 +46,7 @@ func (s *Store) Move(id, ifMatch string, parent *string, index int) (Document, e
 	if !ok {
 		return Document{}, ErrUnknown
 	}
-	if ifMatch != d.ETag() && ifMatch != `"`+docs.version()+`"` {
+	if ifMatch != `"`+docs.version()+`"` {
 		return d, ErrConflict
 	}
 	if !d.inTree() {

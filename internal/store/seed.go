@@ -26,6 +26,23 @@ func (s *Store) copySeed(id string) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
+	if doc.inTree() {
+		docs, err := s.storedCatalog()
+		if err != nil {
+			return Document{}, err
+		}
+		used := map[int]bool{}
+		for _, d := range docs.siblings(doc.ParentID, "") {
+			used[d.SortOrder] = true
+		}
+		if used[doc.SortOrder] {
+			doc.SortOrder = 0
+			for used[doc.SortOrder] {
+				doc.SortOrder++
+			}
+			return doc, s.save(doc)
+		}
+	}
 	return doc, replace(s.path(id), data)
 }
 

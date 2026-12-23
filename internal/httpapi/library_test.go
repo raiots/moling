@@ -54,6 +54,7 @@ func TestMoveConditionsAndConcurrentTree(t *testing.T) {
 	move := docs + "/sensor-grid/move"
 	const data = `{"parentId":null,"index":0}`
 	s.request(t, "POST", move, "", data, 428)
+	s.request(t, "POST", move, v1, data, 412)
 	s.request(t, "POST", move, v2, data, 412)
 	s.request(t, "POST", docs+"/absent/move", tag, data, 404)
 	for _, id := range []string{"memo-1", "ai-inbox-1"} {
@@ -65,15 +66,16 @@ func TestMoveConditionsAndConcurrentTree(t *testing.T) {
 	}
 	var wg sync.WaitGroup
 	results := make(chan int, 2)
-	for range 2 {
+	for _, id := range []string{"wing-modes", "sensor-grid"} {
 		wg.Go(func() {
-			req, err := http.NewRequest("POST", s.url+move, strings.NewReader(data))
+			req, err := http.NewRequest("POST", s.url+docs+"/"+id+"/move", strings.NewReader(`{"parentId":"draft","index":0}`))
 			if err != nil {
 				t.Error(err)
 				return
 			}
 			req.Header.Set("If-Match", tag)
-			resp, err := http.DefaultClient.Do(req)
+			client := http.Client{}
+			resp, err := client.Do(req)
 			if err != nil {
 				t.Error(err)
 				return
@@ -97,15 +99,40 @@ func TestMoveConditionsAndConcurrentTree(t *testing.T) {
 	if h.Get("ETag") == tag || json.Unmarshal([]byte(body), &list) != nil {
 		t.Fatal(body)
 	}
-	var orders []int
+	parents := map[string]string{}
 	for _, d := range list {
-		if d.ParentID == nil && d.Kind == "doc" && d.ReviewStatus == "none" {
-			orders = append(orders, d.SortOrder)
+		if d.Kind != "doc" || d.ReviewStatus != "none" {
+			continue
+		}
+		if d.ParentID != nil {
+			parents[d.DocID] = *d.ParentID
+		}
+		want := 0
+		if d.DocID == "sample" {
+			want = 1
+		}
+		if d.SortOrder != want {
+			t.Fatal(d)
 		}
 	}
-	slices.Sort(orders)
-	if !slices.Equal(orders, []int{0, 1, 2}) {
-		t.Fatal(body)
+	wing, grid := parents["wing-modes"], parents["sensor-grid"]
+	if len(parents) != 2 || !(wing == "draft" && grid == "wing-modes" || wing == "sample" && grid == "draft") {
+		t.Fatal(parents)
+	}
+}
+
+func rejectProposalEdit(t *testing.T, s server, version string) {
+	t.Helper()
+	path := filepath.Join(s.data, "ai-inbox-1.json")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.request(t, "PUT", inbox+"/human", version, payload, 400)
+	after, err := os.ReadFile(path)
+	var d store.Document
+	if err != nil || !slices.Equal(before, after) || json.Unmarshal(after, &d) != nil || d.Authorship != "ai" {
+		t.Fatal(string(after), err)
 	}
 }
 
@@ -114,6 +141,7 @@ func TestInbox(t *testing.T) {
 		s := start(t)
 		_, h := s.request(t, "GET", docs, "", "", 200)
 		before := h.Get("ETag")
+		rejectProposalEdit(t, s, v1)
 		path := inbox + "/" + action
 		s.request(t, "POST", path, "", "{}", 428)
 		s.request(t, "POST", path, v2, "{}", 412)
@@ -127,7 +155,7 @@ func TestInbox(t *testing.T) {
 		s.request(t, "POST", path, v2, "{}", 400)
 		log, err := os.ReadFile(filepath.Join(s.data, "approvals.jsonl"))
 		var event map[string]any
-		if err != nil || json.Unmarshal(log, &event) != nil || event["action"] != action || event["revision"] != "rev-2" || event["actor"] != "human:owner" || event["docId"] != d.DocID || event["time"] == nil {
+		if err != nil || json.Unmarshal(log, &event) != nil || event["action"] != action || event["revision"] != "rev-2" || event["actor"] != "human:owner" || event["docId"] != d.DocID || event["at"] == nil {
 			t.Fatal(string(log), err)
 		}
 		list, h := s.request(t, "GET", docs, "", "", 200)
@@ -135,10 +163,11 @@ func TestInbox(t *testing.T) {
 			if d.ReviewStatus != "archived" || d.ParentID != nil || strings.Contains(list, d.DocID) || before != h.Get("ETag") {
 				t.Fatal(list)
 			}
-			s.request(t, "POST", inbox+"/move", v2, `{"parentId":null,"index":0}`, 400)
+			rejectProposalEdit(t, s, v2)
+			s.request(t, "POST", inbox+"/move", h.Get("ETag"), `{"parentId":null,"index":0}`, 400)
 			continue
 		}
-		if d.ReviewStatus != "approved" || *d.ParentID != "sample" || d.SortOrder != 1 || event["targetParentId"] != "sample" || before == h.Get("ETag") {
+		if d.ReviewStatus != "approved" || *d.ParentID != "sample" || d.SortOrder != 1 || event["parentId"] != "sample" || before == h.Get("ETag") {
 			t.Fatal(body)
 		}
 		body, _ = s.request(t, "PUT", inbox+"/human", v2, payload, 200)

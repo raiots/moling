@@ -5,8 +5,8 @@
 ## 命令和边界
 
 - 根目录执行 `make setup`、`make dev`。开发页 127.0.0.1:5173，Go 127.0.0.1:8080。停止开发服务后，`make run` 构建并由 Go 在 8080 托管页面和 API。`make build` 单独生成 `bin/kb` 与 `web/dist`。
-- 数据目录默认是 `.kb-data`，可用 `KB_DATA_DIR` 指定独立目录，每个目录只运行一个服务进程。停服后 `make reset-demo` 删除默认目录的两份演示副本，保留自定义目录和浏览器偏好。
-- `cmd/kb` 组装配置，`internal/httpapi` 管理路由、缓存、请求限制和 ETag，`internal/store` 校验并原子替换快照。仅允许 draft 和 sample。仅缺失文件可从 `fixtures` 复制到 `.kb-data`。保留损坏文件，版本冲突返回 412。
+- 数据目录默认是 `.kb-data`，可用 `KB_DATA_DIR` 指定独立目录，每个目录只运行一个服务进程。停服后 `make reset-demo` 删除默认目录的七份演示副本、审批日志、初始化标记与未完成的批次记录，保留另建文稿、随记、自定义目录和浏览器偏好。
+- `cmd/kb` 组装配置，`internal/httpapi` 管理路由、缓存、请求限制和 ETag，`internal/store` 校验并原子替换快照。仅缺失文件可从 `fixtures` 复制到 `.kb-data`。保留损坏文件，版本冲突返回 412。
 - `web/src` 下 app 管页面，editor 管 Tiptap 事务与选区，review 管只读润色，domain 放无 React、无 DOM 的纯逻辑，data 管 HTTP，styles 定义全局令牌，组件用 CSS Modules。按需建目录。
 - 单个手写源码文件 ≤ 200 行，按职责拆分。测试禁 Mock，采用纯函数或真实文件、服务及浏览器集成测试。前端端到端测试在 `web/tests/e2e`。
 

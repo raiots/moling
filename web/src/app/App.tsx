@@ -1,9 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { loadDocuments, readDocument } from '../data/client'
 import { WritingSession } from '../data/session'
 import { useReading } from '../review/useReading'
 import { HoldCompare } from '../review/ModeMenu'
 import { ManuscriptEditor, useManuscript } from '../editor/ManuscriptEditor'
+import { TimelineView } from '../timeline/TimelineView'
 import { ProposalBar } from './ProposalBar'
 import { Navigation } from './Navigation'
 import { download } from './download'
@@ -19,13 +20,15 @@ export function App() {
     const previous = link ?? localStorage.getItem('document')
     loadDocuments(controller.signal)
       .then(async library => {
-        const id = library.docs.find(doc => doc.kind === 'doc' && doc.docId === previous)?.docId ?? 'draft'
+        const id = library.docs.find(doc => doc.docId === previous && doc.reviewStatus !== 'archived')?.docId ?? 'draft'
         const doc = await readDocument(id, controller.signal)
         if (controller.signal.aborted) return
         if (link) {
+          sessionStorage.removeItem('timeline')
           history.replaceState(null, '', location.pathname)
           localStorage.setItem('document', id)
         }
+        if (doc.kind === 'doc' && doc.reviewStatus !== 'pending') sessionStorage.setItem('lastDoc', id)
         setLoaded(new WritingSession(doc, library))
       }).catch((reason: Error) => {
         if (!controller.signal.aborted) setError(reason.message)
@@ -44,6 +47,18 @@ function WritingPage({ session }: { session: WritingSession }) {
   const { draft, status, source, error } = state
   const editor = useManuscript(session, state)
   const reading = useReading(editor, session, state)
+  const page = useRef({ scroll: 0, load: state.load })
+  useLayoutEffect(() => {
+    if (state.timeline) {
+      window.scrollTo(0, 0)
+      return
+    }
+    if (page.current.load === state.load) window.scrollTo(0, page.current.scroll)
+    const remember = () => { page.current = { scroll: window.scrollY, load: state.load } }
+    remember()
+    window.addEventListener('scroll', remember)
+    return () => window.removeEventListener('scroll', remember)
+  }, [state.timeline, state.load])
 
   useEffect(() => {
     function beforeUnload(event: BeforeUnloadEvent) {
@@ -65,7 +80,7 @@ function WritingPage({ session }: { session: WritingSession }) {
 
   return <>
     <Navigation reading={reading} session={session} state={state} />
-    {reading.focused && <HoldCompare reading={reading} />}
+    {!state.timeline && reading.focused && <HoldCompare reading={reading} />}
     {(status === '版本冲突' || error) && <div role="alert" className={styles.notice}>
       {error}
       {status === '版本冲突' && <>
@@ -75,9 +90,12 @@ function WritingPage({ session }: { session: WritingSession }) {
         <button onClick={() => session.open(source.docId, true)}>加载服务端最新</button>
       </>}
     </div>}
-    <main className={styles.sheet}>
-      {source.reviewStatus === 'pending' && <ProposalBar session={session} state={state} />}
-      <ManuscriptEditor editor={editor} reading={reading} session={session} state={state} />
+    <main aria-label={state.timeline ? '随记时间流' : undefined}>
+      <TimelineView session={session} state={state} />
+      <div hidden={state.timeline} className={styles.sheet}>
+        {source.reviewStatus === 'pending' && <ProposalBar session={session} state={state} />}
+        <ManuscriptEditor editor={editor} reading={reading} session={session} state={state} />
+      </div>
     </main>
   </>
 }

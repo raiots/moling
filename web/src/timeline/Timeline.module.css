@@ -1,0 +1,108 @@
+.stream {
+  width: min(var(--measure), 100% - 2 * var(--margin));
+  margin: clamp(30px, 6vh, 68px) auto;
+  padding-bottom: 18vh;
+  overflow-wrap: anywhere;
+}
+.composer textarea {
+  display: block;
+  width: 100%;
+  padding: 0;
+  resize: none;
+  min-height: 3.7em;
+  caret-color: var(--accent);
+}
+.composer textarea::placeholder { color: var(--muted); opacity: 1; }
+.composer { padding-bottom: 8px; }
+.composer input { max-width: 10em; min-height: 32px; border-bottom: 1px solid var(--line); }
+.line, .filters, .selection, .empty, .doc small {
+  font: 13px / 1.6 var(--controls);
+  color: var(--muted);
+}
+.line, .filters, .selection, .tags, .line label {
+  display: flex;
+  align-items: center;
+  gap: 4px 16px;
+}
+.line, .selection { flex-wrap: wrap; }
+.stream button {
+  min-height: 32px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 5px;
+  margin-inline: -5px;
+  overflow-wrap: anywhere;
+}
+.stream .primary {
+  color: var(--accent);
+  font-weight: var(--weight);
+  font-size: var(--small);
+  margin-left: auto;
+}
+.stream .primary:disabled { color: var(--muted); font-weight: normal; }
+.filters {
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+  font-size: var(--small);
+}
+.filters select {
+  border: none;
+  background: var(--paper);
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  min-height: 36px;
+}
+.tags {
+  min-width: 0;
+  overflow-x: auto;
+  padding: 4px 10px;
+  scrollbar-width: thin;
+}
+.tags button { flex: none; max-width: none; white-space: nowrap; }
+.entry {
+  border-bottom: 1px solid var(--line);
+  padding: 24px 0 20px;
+  scroll-margin-block: 72px 110px;
+}
+.body { margin: 6px 0 8px; white-space: pre-wrap; }
+.line label { min-height: 34px; cursor: pointer; gap: 7px; }
+.line input[type=checkbox] {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+.doc {
+  display: block;
+  margin-block: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.doc strong, .doc small { display: block; }
+.doc strong { font-weight: var(--weight); font-size: 20px; }
+.doc:hover strong { color: var(--accent); }
+.doc span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.selection {
+  position: fixed;
+  inset: auto 0 0;
+  margin: auto;
+  width: inherit;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+}
+.empty { text-align: center; padding-top: 4em; }
+@media (width < 640px) {
+  .filters, .selection { gap: 4px 8px; font-size: 13px; }
+  .stream .selection .primary { font-size: 13px; }
+  .tags { padding-inline: 6px; gap: 12px; }
+  .entry { padding-block: 18px; }
+  .stream button { min-height: 36px; }
+}

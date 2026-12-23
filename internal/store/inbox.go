@@ -2,15 +2,6 @@ package store
 
 import "time"
 
-type approval struct {
-	Time           time.Time `json:"time"`
-	Action         string    `json:"action"`
-	DocID          string    `json:"docId"`
-	Revision       string    `json:"revision"`
-	TargetParentID *string   `json:"targetParentId"`
-	Actor          string    `json:"actor"`
-}
-
 // 省略目标时采用建议，显式 nil 表示移到根目录。
 func (s *Store) Approve(id, ifMatch string, target ...*string) (Document, error) {
 	return s.decide(id, ifMatch, "approve", target)
@@ -47,7 +38,10 @@ func (s *Store) decide(id, ifMatch, action string, target []*string) (Document, 
 		}
 		d.ReviewStatus = "approved"
 		d.ParentID = parent
-		d.SortOrder = len(docs.siblings(parent, ""))
+		d.SortOrder, err = docs.appendOrder(d.ParentID)
+		if err != nil {
+			return Document{}, err
+		}
 	} else {
 		d.ReviewStatus = "archived"
 		d.ParentID = nil
@@ -55,6 +49,6 @@ func (s *Store) decide(id, ifMatch, action string, target []*string) (Document, 
 	d.ProposedParentID = nil
 	d.ProposedReason = ""
 	d.revise(time.Now().UTC())
-	event := approval{Time: d.UpdatedAt, Action: action, DocID: id, Revision: d.Revision, TargetParentID: d.ParentID, Actor: "human:owner"}
+	event := approval{At: d.UpdatedAt, Action: action, DocID: id, Revision: d.Revision, ParentID: d.ParentID, Actor: "human:owner"}
 	return d, s.commitBatch([]Document{d}, &event)
 }

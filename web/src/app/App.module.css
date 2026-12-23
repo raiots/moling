@@ -92,3 +92,5 @@
   .path { display: none; }
   .sheet { margin-top: 68px; }
 }
+
+.path[data-timeline=true] { display: block; margin-right: auto; }

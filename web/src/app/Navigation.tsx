@@ -43,8 +43,9 @@ export function Navigation({ session, state, reading }: Props) {
     window.addEventListener('scroll', update, { passive: true })
     return () => window.removeEventListener('scroll', update)
   }, [])
-  const { draft, source, status } = state
+  const { draft, source, status, timeline } = state
   const { docs } = state.library
+  const memo = source.kind === 'memo'
   const pending = source.reviewStatus === 'pending'
   const shortcuts = useMemo(() => directoryPages(docs).filter(doc => doc.hasPolish || doc.docId === 'draft'), [docs])
   const parents = pending ? ['AI 收件箱'] : docBreadcrumb(docs, source.docId)
@@ -85,28 +86,29 @@ export function Navigation({ session, state, reading }: Props) {
         <rect x="2.8" y="4" width="18.4" height="16" rx="2.2" /><path d="M9 4v16" />
       </svg>
     </button>
-    <span className={styles.path} aria-label="文稿路径">
-      {['随笔', ...parents, draft.title || '未命名文稿'].join(' / ')}
+    <span className={styles.path} data-timeline={timeline || memo} aria-label="文稿路径">
+      {timeline || memo ? '随笔 / 随记' : ['随笔', ...parents, draft.title || '未命名文稿'].join(' / ')}
     </span>
-    <div role="status">{status === '保存失败'
+    {memo && !timeline && <button onClick={() => session.showTimeline()}>返回随记</button>}
+    {!timeline && <div role="status">{status === '保存失败'
       ? <button onClick={() => session.save()}>保存失败，重试</button>
-      : pending ? '待确认' : status}</div>
-    {!pending && <ModeMenu reading={reading} />}
+      : pending ? '待确认' : status}</div>}
+    {!timeline && !memo && !pending && <ModeMenu reading={reading} />}
     <Menu.Root>
       <Menu.Trigger aria-label="更多操作" className={styles.more}>⋯</Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className={styles.menu} align="end" sideOffset={6} collisionPadding={8}>
           {shortcuts.map(doc => <Menu.Item key={doc.docId} onSelect={() => session.open(doc.docId)}>
-            {pageTitle(doc)}{doc.hasPolish && '（润色示例）'}{source.docId === doc.docId && <span>✓</span>}
+            {pageTitle(doc)}{doc.hasPolish && '（润色示例）'}{!timeline && source.docId === doc.docId && <span>✓</span>}
           </Menu.Item>)}
           <Menu.Separator />
-          {!pending && <Menu.Item onSelect={() => download(draft)}>导出人工 Markdown</Menu.Item>}
+          {!timeline && !pending && <Menu.Item onSelect={() => download(draft)}>导出人工 Markdown</Menu.Item>}
           <Preference name="theme" label="外观" values={{ system: '跟随系统', light: '浅色', dark: '深色' }} />
           <Preference name="focusEffect" label="聚焦效果" values={{ blur: '虚化', dim: '淡化' }} />
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
-    <DirectoryPanel panel={directory} session={session} docs={docs} active={source.docId}
+    <DirectoryPanel panel={directory} session={session} docs={docs} active={timeline ? '' : source.docId} memos={timeline || memo}
       busy={state.busy} notice={state.notice} setExpanded={setExpanded} />
     {!expanded && state.notice && <div role="alert" className={styles.toast}>{state.notice}</div>}
   </header>

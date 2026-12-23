@@ -35,3 +35,25 @@
 .proposal p { margin: 4px 0; font-size: 13px; }
 .proposal button:first-of-type { color: var(--accent); margin-left: -8px; font-weight: var(--weight); }
 .proposal button { margin-right: 8px; }
+
+.citations {
+  margin: -6px 0 26px;
+  max-height: min(36vh, 360px);
+  overflow-y: auto;
+  border-block: 1px solid var(--line);
+  font-size: 16px;
+}
+.citation { padding: 8px 0 14px; }
+.citation + .citation { border-top: 1px solid var(--line); }
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  font: 13px / 1.6 var(--controls);
+  color: var(--muted);
+}
+.details button { padding: 0 3px; min-height: 32px; }
+.details button:first-of-type { margin-left: auto; color: var(--accent); }
+.option { max-width: min(380px, 85vw); }
+.option time { font-size: 12px; color: var(--muted); }

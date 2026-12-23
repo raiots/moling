@@ -10,6 +10,7 @@ type Props = {
   panel: RefObject<HTMLDialogElement | null>
   session: WritingSession
   docs: Summary[]
+  memos: boolean
   active: string
   busy: boolean
   notice: string
@@ -17,8 +18,7 @@ type Props = {
 }
 
 export const DirectoryPanel = memo(function DirectoryPanel(props: Props) {
-  const { panel, session, docs, active, busy, notice, setExpanded } = props
-  const [memos, setMemos] = useState(false)
+  const { panel, session, docs, active, busy, notice, setExpanded, memos } = props
   const [collapsed, setCollapsed] = useState<string[]>([])
   const parent = docs.find(doc => doc.docId === active)?.parentId
   const [lastParent, setLastParent] = useState(parent)
@@ -27,7 +27,7 @@ export const DirectoryPanel = memo(function DirectoryPanel(props: Props) {
     setCollapsed(collapsed.filter(id => !isDescendant(docs, id, active)))
   }
   const inbox = pendingInbox(docs)
-  const count = docs.filter(d => d.kind === 'memo').length
+  const count = docs.filter(d => d.kind === 'memo' && d.reviewStatus !== 'pending' && d.reviewStatus !== 'archived').length
   function reveal(parent: string | null) {
     if (parent) setCollapsed(ids => ids.filter(id => id !== parent && !isDescendant(docs, id, parent)))
   }
@@ -37,6 +37,10 @@ export const DirectoryPanel = memo(function DirectoryPanel(props: Props) {
   function open(id: string) {
     dismissDrawer()
     void session.open(id)
+  }
+  function switchTab(timeline: boolean) {
+    dismissDrawer()
+    void (timeline ? session.showTimeline() : session.openManuscript())
   }
   const drag = useTreeDrag(docs, session, reveal)
   const actions: TreeActions = {
@@ -59,15 +63,15 @@ export const DirectoryPanel = memo(function DirectoryPanel(props: Props) {
         if (!['ArrowRight', 'ArrowLeft'].includes(e.key)) return
         e.preventDefault()
         e.currentTarget.querySelector<HTMLButtonElement>('[aria-selected=false]')?.focus()
-        setMemos(!memos)
+        switchTab(!memos)
       }}>
-        <button role="tab" tabIndex={memos ? -1 : 0} aria-selected={!memos} onClick={() => setMemos(false)}>文稿</button>
-        <button role="tab" tabIndex={memos ? 0 : -1} aria-selected={memos} onClick={() => setMemos(true)}>随记 · {count}</button>
+        <button role="tab" tabIndex={memos ? -1 : 0} aria-selected={!memos} onClick={() => switchTab(false)}>文稿</button>
+        <button role="tab" tabIndex={memos ? 0 : -1} aria-selected={memos} onClick={() => switchTab(true)}>随记 · {count}</button>
       </div>
       <button aria-label="关闭目录" onClick={() => panel.current?.close()}>×</button>
     </div>
     {notice && <div role="alert" className={styles.notice}>{notice}</div>}
-    {memos ? <div role="tabpanel" className={styles.notice}>随记时间流即将开放</div> : <div role="tabpanel">
+    <div role="tabpanel">
       {inbox.length > 0 && <details className={styles.inbox} open>
         <summary>AI 收件箱 · {inbox.length}</summary>
         {inbox.map(doc => <div key={doc.docId} className={styles.proposal}>
@@ -92,6 +96,6 @@ export const DirectoryPanel = memo(function DirectoryPanel(props: Props) {
         {buildTree(docs).map(node => <TreeItem key={node.docId} node={node} actions={actions} />)}
         <div className={styles.root} aria-hidden={!drag.source} {...drag.events(null)}>移至根目录</div>
       </nav>
-    </div>}
+    </div>
   </dialog>
 })

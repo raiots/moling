@@ -107,6 +107,14 @@ func (s *Store) Update(id, etag string, data []byte) (Document, error) {
 	if etag != doc.ETag() {
 		return doc, ErrConflict
 	}
+	if doc.ReviewStatus == "pending" || doc.ReviewStatus == "archived" {
+		return Document{}, invalid("待确认或已归档的提案不可编辑")
+	}
+	if doc.inTree() {
+		if _, err := s.storedCatalog(); err != nil {
+			return Document{}, err
+		}
+	}
 	if h.Tags == nil {
 		h.Tags = doc.Tags
 	}

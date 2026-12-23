@@ -28,14 +28,17 @@ export function useManuscript(session: WritingSession, state: Props['state']) {
     onUpdate: ({ editor }) => session.change({ humanDoc: editor.getJSON() }),
   })
   const loaded = useRef(state.load)
+  const inTimeline = useRef(state.timeline)
   useLayoutEffect(() => {
+    const returning = inTimeline.current && !state.timeline
+    inTimeline.current = state.timeline
     if (loaded.current !== state.load) {
       loaded.current = state.load
       loadEditor(editor, session.get().draft.humanDoc)
-    } else if (editor.isEmpty) {
+    } else if (!state.timeline && (editor.isEmpty || returning)) {
       editor.view.focus()
     }
-  }, [editor, session, state.load])
+  }, [editor, session, state.load, state.timeline])
 
   return editor
 }
@@ -59,10 +62,12 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
   const { mode, peek, select } = reading
   const hidden = mode === 'ai-only'
   const editable = canEdit(mode) && state.source.reviewStatus !== 'pending'
+  const memo = state.source.kind === 'memo'
   const { runs } = state.source
   const unlinked = useEditorState({ editor, selector: ({ editor }) => unlinkedCount(editor) })
   useLayoutEffect(() => {
-    const field = title.current!
+    if (!title.current || state.timeline) return
+    const field = title.current
     function resize() {
       field.style.height = 'auto'
       field.style.height = field.scrollHeight + 'px'
@@ -70,7 +75,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
     resize()
     window.addEventListener('resize', resize)
     return () => window.removeEventListener('resize', resize)
-  }, [state.draft.title, hidden])
+  }, [state.draft.title, hidden, state.timeline, memo])
 
   return <>
     <article hidden={hidden} inert={hidden} aria-hidden={hidden || undefined}
@@ -80,21 +85,21 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
       onKeyDownCapture={e => e.currentTarget.removeAttribute('data-tab-focus')}
       onCompositionStart={() => session.compose(true)} onCompositionEnd={reading.endComposition}>
       <DocumentMetaBar key={state.source.docId} session={session} state={state} editable={editable} />
-      <textarea readOnly={!editable} ref={title} rows={1} className={styles.title} placeholder="无标题随笔" aria-label="标题"
+      {!memo && <textarea readOnly={!editable} ref={title} rows={1} className={styles.title} placeholder="无标题随笔" aria-label="标题"
         value={state.draft.title} onChange={e => session.change({ title: e.target.value.replace(/[\r\n]+/g, ' ') })}
         onKeyDown={event => {
           if (editable && event.key === 'Enter' && !event.nativeEvent.isComposing && !state.composing) {
             event.preventDefault()
             editor.commands.focus('start')
           }
-        }} />
+        }} />}
       <EditorContent editor={editor} onClickCapture={event => {
         if (mode !== 'focus-ai' || (event.target as Element).closest('[data-ai-widget]')) return
         select('compare', { left: event.clientX, top: event.clientY })
       }} onKeyDownCapture={event => {
         if (!editable || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
         const { empty, from } = editor.state.selection
-        if (event.key === 'ArrowUp' && empty && from === 1 && !event.shiftKey &&
+        if (!memo && event.key === 'ArrowUp' && empty && from === 1 && !event.shiftKey &&
           !event.nativeEvent.isComposing && !state.composing) {
           event.preventDefault()
           title.current?.focus()
@@ -102,7 +107,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
         }
       }} />
     </article>
-    {editable && <SelectionToolbar editor={editor} composing={state.composing} />}
+    {editable && !state.timeline && <SelectionToolbar editor={editor} composing={state.composing} />}
     {hidden && <AiOnlyView draft={state.draft} runs={runs} back={() => select('human-only')} />}
     {!hidden && mode !== 'human-only' && runs.length > 0 &&
       <ReviewSource runs={runs}>

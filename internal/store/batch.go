@@ -42,7 +42,7 @@ func (s *Store) commitBatch(changes []Document, event *approval) error {
 		}
 		for len(log) > 0 {
 			line, rest, complete := bytes.Cut(log, []byte{'\n'})
-			if !complete || !json.Valid(line) || line[0] != '{' {
+			if !complete || !validApproval(line) {
 				return ErrCorrupt
 			}
 			undo.Offset += int64(len(line) + 1)

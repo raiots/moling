@@ -29,7 +29,7 @@ func TestNewHierarchyAndIncomingReferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved, err := s.Move(*parent, `"rev-1"`, nil, 4)
+	moved, err := s.Move(*parent, treeTag(t, s), nil, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestRecoverInterruptedApproval(t *testing.T) {
 	s := library(t)
 	const id = "ai-inbox-1"
 	before := mustRead(t, s.path(id))
-	existing := []byte("{\"action\":\"archive\"}\n")
+	existing := []byte(`{"time":"2026-12-01T00:00:00Z","action":"archive","docId":"old","revision":"rev-2","targetParentId":null,"actor":"human:owner"}` + "\n")
 	if err := os.WriteFile(s.logPath(), existing, 0600); err != nil {
 		t.Fatal(err)
 	}

@@ -61,7 +61,10 @@ func (s *Store) Create(req CreateRequest) (Document, error) {
 			return Document{}, err
 		}
 		d.ParentID = req.ParentID
-		d.SortOrder = len(docs.siblings(d.ParentID, ""))
+		d.SortOrder, err = docs.appendOrder(d.ParentID)
+		if err != nil {
+			return Document{}, err
+		}
 	}
 	return d, s.save(d)
 }

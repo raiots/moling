@@ -1,27 +1,7 @@
-import { editableDoc, type DocId, type Manuscript, type Snapshot } from '../domain/document'
+import type { DocId, Snapshot } from '../domain/document'
 import { mutate, refresh, type DirectoryAction, type Library } from './directory'
-import { randomId } from '../domain/id'
-import { readDocument, writeDocument } from './client'
-
-export type SaveStatus = '已保存' | '未保存更改' | '正在保存' | '保存失败' | '版本冲突'
-type Draft = Manuscript & Pick<Snapshot, 'tags' | 'citations'>
-type State = {
-  library: Library
-  busy: boolean
-  notice: string
-  source: Snapshot
-  status: SaveStatus
-  draft: Draft
-  composing: boolean
-  error: string
-  load: number
-}
-
-function initial(source: Snapshot, load: number): Omit<State, 'library' | 'busy' | 'notice'> {
-  const humanDoc = editableDoc(source.humanDoc, randomId())
-  const { title, tags, citations } = source
-  return { source, draft: { title, tags, citations, humanDoc }, status: '已保存', composing: false, error: '', load }
-}
+import { initial, type Draft, type State } from './writingState'
+import { createDocument, readDocument, writeDocument } from './client'
 
 export class WritingSession {
   private state: State
@@ -34,7 +14,7 @@ export class WritingSession {
   private noticeTimer?: number
 
   constructor(source: Snapshot, library: Library) {
-    this.state = { ...initial(source, 0), library, busy: false, notice: '' }
+    this.state = { ...initial(source, 0), library, busy: false, notice: '', timeline: sessionStorage.getItem('timeline') === '1' }
   }
 
   get = () => this.state
@@ -138,9 +118,56 @@ export class WritingSession {
     if (open) await this.open(open)
   }
 
-  async open(id: DocId, discard = false) {
-    if (this.state.busy || this.state.composing || (id === this.state.source.docId && !discard)) return
+  openManuscript() {
+    const { source, library } = this.state
+    if (source.kind === 'doc' && source.reviewStatus !== 'pending') return this.open(source.docId)
+    const prior = sessionStorage.getItem('lastDoc')
+    const last = library.docs.find(d => d.docId === prior && d.kind === 'doc' && d.reviewStatus !== 'pending')
+    return this.open(last?.docId ?? 'draft')
+  }
+
+  async showTimeline() {
+    if (this.state.busy || this.state.composing || this.state.timeline) return
     const request = ++this.request
+    await this.save()
+    if (request !== this.request || this.state.status !== '已保存' || this.state.composing) return
+    sessionStorage.setItem('timeline', '1')
+    this.update({ timeline: true })
+  }
+
+  async publish(fields: Parameters<typeof createDocument>[0]) {
+    if (this.state.busy || !this.state.timeline) return false
+    this.request++
+    this.update({ busy: true, notice: '' })
+    try {
+      const saved = await createDocument(fields)
+      await this.refreshLibrary()
+      if (saved.kind === 'doc') this.activate(saved)
+      return true
+    } catch (error) {
+      this.notify(error instanceof Error ? error.message : '创建失败，请重试')
+      return false
+    } finally {
+      this.update({ busy: false })
+    }
+  }
+
+  private activate(next: Snapshot) {
+    if (this.state.source.reviewStatus !== 'pending') this.previous = this.state.source.docId
+    sessionStorage.removeItem('timeline')
+    localStorage.setItem('document', next.docId)
+    if (next.kind === 'doc' && next.reviewStatus !== 'pending') sessionStorage.setItem('lastDoc', next.docId)
+    this.update(initial(next, this.state.load + 1))
+  }
+
+  async open(id: DocId, discard = false) {
+    if (this.state.busy || this.state.composing) return
+    const request = ++this.request
+    if (id === this.state.source.docId && !discard) {
+      sessionStorage.removeItem('timeline')
+      this.update({ timeline: false })
+      return
+    }
     if (!discard) await this.save()
     if (this.saving || this.state.composing || (!discard && this.state.status !== '已保存')) return
     const previous = this.state.draft
@@ -155,9 +182,7 @@ export class WritingSession {
         return
       }
       this.conflict = undefined
-      if (this.state.source.reviewStatus !== 'pending') this.previous = this.state.source.docId
-      this.update(initial(next, this.state.load + 1))
-      localStorage.setItem('document', id)
+      this.activate(next)
     } catch {
       if (request === this.request) this.update({ error: '读取失败，请重新打开文稿' })
     }

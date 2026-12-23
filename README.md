@@ -36,7 +36,7 @@ make run
 | `KB_FIXTURES_DIR` | `fixtures` | 只读初始样例 |
 | `KB_WEB_DIST_DIR` | `web/dist` | 静态构建目录 |
 
-第一次读取时创建对应副本。损坏文件会保留并返回 500，先备份再检查。停止服务后运行 `make reset-demo` 会删除默认目录中的 `draft.json` 与 `sample.json`，丢弃其中的本地修改。下次读取重新复制样例。自定义目录与浏览器记录的上次文稿、阅读模式、主题和聚焦效果均保留。
+首次启动时创建七份演示副本。损坏文件会保留并返回 500，先备份再检查。停止服务后运行 `make reset-demo` 会删除默认目录中的七份演示副本（`draft`、`sample`、`wing-modes`、`sensor-grid`、`memo-1`、`memo-2`、`ai-inbox-1`）、审批日志、初始化标记与未完成的批次记录，丢弃样例的本地修改。下次启动重新复制样例。另建的文稿和随记、自定义目录与浏览器记录的上次文稿、阅读模式、主题和聚焦效果均保留。
 
 - [健康检查](http://127.0.0.1:8080/healthz)、[文稿摘要列表](http://127.0.0.1:8080/api/docs)、[空白稿](http://127.0.0.1:8080/api/docs/draft)和[润色样例](http://127.0.0.1:8080/api/docs/sample)均使用 GET。
 - `PUT /api/docs/{id}/human` 原样携带 GET 返回的带引号 ETag 作为 `If-Match`。JSON 仅传 `schemaVersion: 1`、`title`、`humanDoc` 和由客户端同版派生的 `humanMarkdown`，上限 2 MiB。服务端按标题与正文重新派生 Markdown，不一致返回 400。成功返回新快照及 ETag。缺少条件头返回 428，冲突返回 412 和当前版本，此时保留本地编辑。

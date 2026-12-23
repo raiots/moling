@@ -23,25 +23,55 @@ type Summary struct {
 
 type catalog map[string]Document
 
-func (s *Store) catalog() (catalog, error) {
-	docs := catalog{}
-	for _, id := range []string{"draft", "sample"} {
-		d, err := s.read(id)
-		if err != nil {
-			return nil, err
-		}
-		docs[id] = d
+func (s *Store) storedCatalog() (catalog, error) {
+	if s.failure != nil {
+		return nil, s.failure
 	}
+	type position struct {
+		parent string
+		order  int
+	}
+	seen := map[position]bool{}
+	docs := catalog{}
 	entries, err := os.ReadDir(s.data)
 	if err != nil {
 		return nil, err
 	}
 	for _, e := range entries {
 		id, ok := strings.CutSuffix(e.Name(), ".json")
-		if !ok || docs[id].DocID != "" || !idPattern.MatchString(id) {
+		if !ok || !idPattern.MatchString(id) {
 			continue
 		}
-		d, err := s.read(id)
+		data, err := regular(s.path(id))
+		if err != nil {
+			return nil, err
+		}
+		d, err := parseDocument(id, data)
+		if err != nil {
+			return nil, err
+		}
+		if d.inTree() {
+			pos := position{key(d.ParentID), d.SortOrder}
+			if seen[pos] {
+				return nil, ErrCorrupt
+			}
+			seen[pos] = true
+		}
+		docs[id] = d
+	}
+	return docs, nil
+}
+
+func (s *Store) catalog() (catalog, error) {
+	docs, err := s.storedCatalog()
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range []string{"draft", "sample"} {
+		if _, ok := docs[id]; ok {
+			continue
+		}
+		d, err := s.copySeed(id)
 		if err != nil {
 			return nil, err
 		}
@@ -96,6 +126,19 @@ func (docs catalog) siblings(parent *string, except string) []Document {
 		return cmp.Or(cmp.Compare(a.SortOrder, b.SortOrder), cmp.Compare(a.DocID, b.DocID))
 	})
 	return siblings
+}
+
+func (docs catalog) appendOrder(parent *string) (int, error) {
+	next := 0
+	for _, d := range docs {
+		if d.inTree() && key(d.ParentID) == key(parent) && d.SortOrder >= next {
+			next = d.SortOrder + 1
+			if next < 0 {
+				return 0, ErrCorrupt
+			}
+		}
+	}
+	return next, nil
 }
 
 func (d Document) summary() Summary {
