@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "docId": "ai-inbox-1",
+  "title": "正则化载荷反演的常见约束",
+  "revision": "rev-1",
+  "updatedAt": "2026-12-22T00:00:00Z",
+  "humanDoc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "id": "p1"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "可分别比较载荷幅值约束和展向平滑约束，并用预留测点评估预测误差。"
+          }
+        ]
+      }
+    ]
+  },
+  "humanMarkdown": "# 正则化载荷反演的常见约束\n\n可分别比较载荷幅值约束和展向平滑约束，并用预留测点评估预测误差。",
+  "runs": [],
+  "kind": "doc",
+  "parentId": null,
+  "sortOrder": 0,
+  "tags": [
+    "载荷反演",
+    "综述"
+  ],
+  "createdAt": "2026-12-22T00:00:00Z",
+  "authorship": "ai",
+  "createdBy": "agent:research",
+  "reviewStatus": "pending",
+  "proposedParentId": "sample",
+  "proposedReason": "整理了正则化载荷反演的常见约束，建议归入《机翼载荷反演笔记》子页",
+  "citations": []
+}

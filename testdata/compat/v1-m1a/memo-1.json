@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "docId": "memo-1",
+  "title": "",
+  "revision": "rev-1",
+  "updatedAt": "2026-12-21T00:00:00Z",
+  "humanDoc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "id": "p1"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "下次反演时保留一组测点，只用于核验重构载荷。"
+          }
+        ]
+      }
+    ]
+  },
+  "humanMarkdown": "下次反演时保留一组测点，只用于核验重构载荷。",
+  "runs": [],
+  "kind": "memo",
+  "parentId": null,
+  "sortOrder": 0,
+  "tags": [
+    "载荷反演"
+  ],
+  "createdAt": "2026-12-21T00:00:00Z",
+  "authorship": "human",
+  "createdBy": "human:owner",
+  "reviewStatus": "none",
+  "proposedParentId": null,
+  "proposedReason": "",
+  "citations": []
+}

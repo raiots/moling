@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "docId": "wing-modes",
+  "title": "振型截断与病态性",
+  "revision": "rev-1",
+  "updatedAt": "2026-12-22T00:00:00Z",
+  "humanDoc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "id": "p1"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "比较不同截断阶数下的奇异值分布，记录反演结果对测量误差的敏感性。"
+          }
+        ]
+      }
+    ]
+  },
+  "humanMarkdown": "# 振型截断与病态性\n\n比较不同截断阶数下的奇异值分布，记录反演结果对测量误差的敏感性。",
+  "runs": [],
+  "kind": "doc",
+  "parentId": "sample",
+  "sortOrder": 0,
+  "tags": [
+    "载荷反演"
+  ],
+  "createdAt": "2026-12-22T00:00:00Z",
+  "authorship": "human",
+  "createdBy": "human:owner",
+  "reviewStatus": "none",
+  "proposedParentId": null,
+  "proposedReason": "",
+  "citations": []
+}
