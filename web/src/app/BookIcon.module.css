@@ -1,0 +1,28 @@
+.book {
+  flex-shrink: 0;
+}
+
+.cover,
+.pages,
+.pages path {
+  transform-origin: center;
+  transition: transform var(--motion-page) var(--ease-editorial),
+    opacity var(--motion-page) var(--ease-editorial);
+}
+
+.book[data-open="true"] .cover {
+  opacity: 0;
+  transform: scaleX(0.78);
+}
+
+.book[data-open="false"] .pages {
+  opacity: 0;
+}
+
+.book[data-open="false"] .pages path:first-child {
+  transform: scaleX(0.45) skewY(8deg);
+}
+
+.book[data-open="false"] .pages path:last-child {
+  transform: scaleX(0.8) skewY(-8deg);
+}
