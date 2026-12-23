@@ -12,6 +12,7 @@ import (
 )
 
 type Event struct {
+	ChangeSetID    string    `json:"changeSetId,omitempty"`
 	Type           string    `json:"type"`
 	DocID          string    `json:"docId"`
 	Revision       string    `json:"revision"`

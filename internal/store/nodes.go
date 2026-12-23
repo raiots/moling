@@ -1,8 +1,7 @@
 package store
 
 import (
-	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"math"
 	"net/url"
 	"slices"
@@ -12,22 +11,20 @@ import (
 
 type node struct {
 	Type    string         `json:"type"`
-	Text    *string        `json:"text"`
-	Content []node         `json:"content"`
-	Attrs   map[string]any `json:"attrs"`
-	Marks   []mark         `json:"marks"`
+	Text    *string        `json:"text,omitempty"`
+	Content []node         `json:"content,omitempty"`
+	Attrs   map[string]any `json:"attrs,omitempty"`
+	Marks   []mark         `json:"marks,omitempty"`
 }
 
 type mark struct {
 	Type  string         `json:"type"`
-	Attrs map[string]any `json:"attrs"`
+	Attrs map[string]any `json:"attrs,omitempty"`
 }
 
 func (h Human) validatedDoc() *node {
 	var doc node
-	decoder := json.NewDecoder(bytes.NewReader(h.HumanDoc))
-	decoder.DisallowUnknownFields()
-	if h.SchemaVersion != 1 || decoder.Decode(&doc) != nil || doc.Type != "doc" || doc.Content == nil ||
+	if h.SchemaVersion != 1 || json.Unmarshal(h.HumanDoc, &doc, json.RejectUnknownMembers(true)) != nil || doc.Type != "doc" || doc.Content == nil ||
 		doc.Text != nil || len(doc.Marks) > 0 || len(doc.Attrs) > 0 || !blocks(doc.Content, map[string]bool{}, true) {
 		return nil
 	}

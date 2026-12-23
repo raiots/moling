@@ -49,12 +49,21 @@ func (a *api) routes(dist string) http.Handler {
 	mux.HandleFunc("GET /api/search", a.search)
 	mux.HandleFunc("GET /api/docs/{id}", a.read)
 	mux.HandleFunc("POST /api/docs", a.create)
+	mux.HandleFunc("POST /api/proposals", a.propose)
+	mux.HandleFunc("GET /api/changesets", a.listChanges)
+	mux.HandleFunc("POST /api/changesets", a.createChange)
+	mux.HandleFunc("POST /api/changesets/{id}/approve", a.reviewChange)
+	mux.HandleFunc("POST /api/changesets/{id}/dismiss", a.reviewChange)
+	mux.HandleFunc("POST /api/changesets/{id}/revert", a.reviewChange)
+	mux.HandleFunc("GET /api/docs/{id}/paragraphs", a.paragraphs)
+	mux.HandleFunc("PATCH /api/docs/{id}/blocks", a.patch)
+	mux.HandleFunc("POST /api/docs/{id}/runs", a.run)
 	mux.HandleFunc("POST /api/docs/{id}/move", a.action)
 	mux.HandleFunc("POST /api/docs/{id}/approve", a.action)
 	mux.HandleFunc("POST /api/docs/{id}/archive", a.action)
 	mux.HandleFunc("PUT /api/docs/{id}/human", a.update)
 	mux.HandleFunc("GET /", static(dist))
-	return a.authorize(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return a.authorize(mux, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for _, part := range strings.Split(r.URL.Path, "/") {
 			if part == ".." || part == "." || strings.Contains(part, `\`) {
 				fail(w, 400, "路径无效")
@@ -90,7 +99,7 @@ func condition(w http.ResponseWriter, r *http.Request) string {
 }
 
 func body(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2<<20))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, store.MaxHumanUpdateBytes))
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
 		fail(w, 413, "请求体超过 2 MiB")
@@ -131,6 +140,8 @@ func respond(w http.ResponseWriter, d store.Document, err error) {
 		fail(w, 404, err.Error())
 	case errors.Is(err, store.ErrInvalid):
 		fail(w, 400, err.Error())
+	case errors.Is(err, store.ErrTooLarge):
+		fail(w, http.StatusRequestEntityTooLarge, err.Error())
 	case errors.Is(err, store.ErrCorrupt):
 		fail(w, 500, err.Error())
 	default:

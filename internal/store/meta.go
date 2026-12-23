@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"regexp"
 	"slices"
 	"strings"
@@ -60,7 +61,7 @@ func (d *Document) validateMeta(fields map[string]json.RawMessage) bool {
 		d.ProposedParentID != nil && !idPattern.MatchString(*d.ProposedParentID) {
 		return false
 	}
-	if d.ReviewStatus != "none" && d.ReviewStatus != "archived" && d.Authorship == "human" || d.Kind == "doc" && d.Authorship == "ai" && d.ReviewStatus == "none" {
+	if d.ReviewStatus == "pending" && d.Authorship == "human" || d.Kind == "doc" && d.Authorship == "ai" && d.ReviewStatus == "none" {
 		return false
 	}
 	tags, refs, ok := normalize(d.DocID, d.Tags, d.Citations)
@@ -93,10 +94,23 @@ func normalize(id string, tags, refs []string) ([]string, []string, bool) {
 	return clean, unique, true
 }
 
+const MaxHumanUpdateBytes = 2 << 20
+
 type humanUpdate struct {
 	Human
 	Tags      []string `json:"tags"`
 	Citations []string `json:"citations"`
+}
+
+func (d Document) checkUpdateSize() error {
+	data, err := jsonv2.Marshal(humanUpdate{Human: d.Human, Tags: d.Tags, Citations: d.Citations})
+	if err != nil {
+		return err
+	}
+	if len(data) > MaxHumanUpdateBytes {
+		return ErrTooLarge
+	}
+	return nil
 }
 
 func parseUpdate(data []byte) (humanUpdate, error) {

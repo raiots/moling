@@ -53,7 +53,7 @@ func (a *api) authenticate(r *http.Request) (principal, bool) {
 	return principal{Actor: actor, Type: t.PrincipalType, Scope: t.Scope, TokenID: t.ID}, true
 }
 
-func (a *api) authorize(next http.Handler) http.Handler {
+func (a *api) authorize(mux *http.ServeMux, next http.Handler) http.Handler {
 	protection := http.NewCrossOriginProtection()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, ok := a.authenticate(r)
@@ -73,6 +73,7 @@ func (a *api) authorize(next http.Handler) http.Handler {
 				return
 			}
 			if p.TokenID != "" {
+				_, route := mux.Handler(r)
 				switch {
 				case path == "/api/tokens" || strings.HasPrefix(path, "/api/tokens/"):
 					fail(w, 403, "仅管理员可以管理访问令牌")
@@ -81,7 +82,15 @@ func (a *api) authorize(next http.Handler) http.Handler {
 				case strings.HasPrefix(path, "/api/auth/"):
 					fail(w, 403, "访问令牌不可管理登录会话")
 					return
-				case p.Type == "agent" && !(path == "/api/docs" && r.Method == "POST" && p.Scope == "write"):
+				case p.Scope == "read":
+					fail(w, 403, "当前令牌仅可读取")
+					return
+				case route == "POST /api/changesets/{id}/approve" || route == "POST /api/changesets/{id}/revert":
+					fail(w, 403, "仅管理员可以批准或回滚变更单")
+					return
+				case route == "POST /api/docs/{id}/runs" || route == "POST /api/proposals" || route == "POST /api/changesets" || route == "POST /api/changesets/{id}/dismiss":
+				case p.Type == "agent" && (route == "POST /api/docs" || route == "PATCH /api/docs/{id}/blocks"):
+				case p.Type == "agent":
 					fail(w, 403, "Agent 请通过润色批次、提案或变更单提交修改")
 					return
 				case p.Scope != "write":

@@ -228,3 +228,56 @@
 | 随记、批量 CR 与一键回滚 | 允许 `agent` 令牌直写 `ai` 随记到时间流。对主目录树的移动、归档与批量重组统一封装为批量变更单（ChangeSet / CR）进入审稿箱，批准前不改动主目录树；移动与归档不改变文稿 `authorship`。批准时原子记录变更前后快照并落审计日志，审稿箱支持整批批准、驳回与已处理批次一键回滚（目标状态已漂移时返回 `412`）。 |
 | 按段落 ID 局部编辑 | 提供段落清单视图（含 `blockId` 与 `digest`）与块级补丁接口 `PATCH /api/docs/{id}/blocks`（`replace_block`、`insert_after`、`insert_before`、`delete_block`），禁止整篇覆盖替换 Markdown；`agent` 令牌仅限对尚未入树的待审纯 AI 提案执行块级修改。 |
 | 实时同步防覆盖 | 服务端提供 SSE 事件流 `GET /api/events`；拆分人工正文修订号与润色批次更新。前端自动刷新目录、审稿箱与随记；当前文稿收到新润色批次时原地热更新 `runs` 不重建编辑器不丢光标不触发 412；本地无修改时自动同步远端正文，本地有未保存修改时即时弹出非阻塞同步提示条并保留 `If-Match` 拦截。 |
+
+### 14.1 润色、提案与变更单接口
+
+以下写入请求使用 JSON，身份由服务端读取。拥有提议或写入权限的 Agent 和客户端均可提交润色、单篇提案与变更单。只读令牌可读取清单。请求体上限为 2 MiB。
+
+#### 段落清单与润色
+
+先调用 `GET /api/docs/{id}/paragraphs`。响应包含 docId、revision、title、kind、authorship、reviewStatus 与按原稿顺序排列的 blocks。每个块包含 id、type、digest、text、markdown。顶层段落沿用编辑器 ID 和段落摘要。其他块使用本次修订内的索引定位符，摘要按块类型、换行、该块规范 Markdown 的 UTF-8 字节计算 SHA-256。调用方按响应原样传回定位符与摘要。
+
+向 `POST /api/docs/{id}/runs` 提交非空 groups 数组，成功返回 201 和新批次。下例中两个摘要须替换为清单中对应段落的完整摘要。
+
+```json
+{
+  "label": "AI 润色",
+  "groups": [
+    {"sourceId": "p1", "expectedDigest": "sha256:…", "action": "replace", "text": "新的表述"},
+    {"sourceId": "p2", "expectedDigest": "sha256:…", "action": "delete", "reason": "与上文重复"}
+  ]
+}
+```
+
+可选 runId 在文稿内唯一，分组的可选 id 和 sourceId 在同一批次内各自唯一。省略 runId、分组 id 时由服务端生成。省略 action 采用 replace，须提供非空 text。delete 省略 text，reason 可选且最多 4096 字节。服务端记录当前段落原文、摘要和修订号。段落已变化时返回 412，含 revision、blockId、digest，段落已移除时 digest 为空。成功后广播 run.created，人工稿、修订号、更新时间保持原值。
+
+#### 提案、随记与块级补丁
+
+- `POST /api/proposals` 接受 title 和可选 proposedParentId、proposedReason、tags、markdown 或 humanDoc。新提案标为 ai、pending。Agent 通过 `POST /api/docs` 提交 kind 为 memo 的随记，标为 ai、none。两者均返回 201 和文稿快照，广播 doc.created。
+- markdown 只传正文，与 humanDoc 互斥。支持普通段落、一级至三级标题、引用、无序和有序列表、围栏代码、块级与行内公式、粗体、斜体、下划线、行内代码和安全链接。下划线用 `<u>文字</u>`。正文中的单换行转为硬换行，空行分段。服务端校验 Tiptap JSON，按标题和正文派生 humanMarkdown。
+- `PATCH /api/docs/{id}/blocks` 携带段落清单的 ETag 作为 If-Match，请求体为 operations 数组所在的对象。缺少版本返回 428，版本或摘要冲突返回 412。管理员和有写入权限的客户端可以编辑未归档文稿。Agent 只可修改待审的纯 AI 提案。人工修改纯 AI 文稿后，来源更新为 mixed。
+- replace_block 和 delete_block 均需 blockId、expectedDigest。replace_block 还需单个块的 markdown，保留段落 ID。段落与其他块类型间的转换使用插入和删除。insert_before、insert_after 需要 markdown，可含多个块。省略 blockId 时分别插入开头、末尾。操作按数组顺序执行，索引定位符始终指向请求开始时的块。任一操作失败则整批取消。
+- 补丁成功返回 200 和计算后的快照。追加 `?dryRun=1` 仅预览，实际保存才广播 doc.updated。
+
+#### 批量变更单
+
+向 `POST /api/changesets` 提交 title、可选 reason 和非空 operations。下例在演示目录中创建父页面，移动空白稿并归档一棵子树。
+
+```json
+{
+  "title": "整理研究笔记",
+  "operations": [
+    {"op": "create_doc", "title": "研究资料", "tempId": "notes"},
+    {"op": "move", "docId": "draft", "parentTempId": "notes"},
+    {"op": "archive", "docId": "wing-modes"}
+  ]
+}
+```
+
+create_doc 可带 tags、citations 与正文。create_doc 和 move 的目标可用 parentId 或 parentTempId 表示，省略则放入根目录。move 的 index 从零计数，省略则追加。归档覆盖原子树，拒绝与其他目标重叠。提交前与批准时都校验目录。预览参数 `?dryRun=1` 返回 200 和受影响页面的 preview，不保存。正常提交返回 201 和待审记录。
+
+- `GET /api/changesets?status=all` 返回创建时间倒序的变更单。status 也可选 pending 或 history，view=summary 省略正文和完整快照。
+- `POST /api/changesets/{id}/approve` 仅管理员可调用，可携带文稿列表的 ETag 作为 If-Match。批准后新建文稿的来源按提交者身份确定，移动和归档保留原来源及创建人。
+- `POST /api/changesets/{id}/dismiss` 允许管理员或原提交者驳回待审变更单。
+- `POST /api/changesets/{id}/revert` 仅管理员可调用。按批准后的快照核对修订号和目录位置，再恢复原位置与审稿状态，归档本批新增页面，保留后续润色。遇到冲突返回 412 和 docId。
+- changesets.json 保存操作、提交人、审核人、回滚人、各阶段时间及批准前后和回滚后的快照。跨文件事务共用 .pending-batch 恢复记录。原单篇审批日志格式保持不变。SSE 事件为 changeset.created、changeset.approved、changeset.dismissed 和 changeset.reverted，携带 changeSetId 和 catalogVersion。

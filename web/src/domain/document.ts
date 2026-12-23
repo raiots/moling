@@ -26,6 +26,8 @@ export type Run = {
   label: string
   groups: {
     id: string
+    action?: '' | 'replace' | 'delete'
+    reason?: string
     sources: { id: string; digest: string; snapshotText: string }[]
     outputs: { id: string; text: string }[]
   }[]

@@ -3,6 +3,7 @@ import styles from './Review.module.css'
 
 export function renderPolish(block: HTMLDivElement, output: PolishOutput) {
   block.className = styles.polish!
+  block.dataset.runId = output.runId
   block.dataset.groupId = output.groupId
   block.dataset.outputId = output.id
   if (output.sourceId) block.dataset.sourceId = output.sourceId
@@ -13,6 +14,15 @@ export function renderPolish(block: HTMLDivElement, output: PolishOutput) {
   const text = document.createElement('div')
   text.textContent = output.text
   inner.append(text)
+  if (output.action === 'delete') {
+    block.dataset.action = 'delete'
+    if (output.reason) {
+      const reason = document.createElement('div')
+      reason.className = styles.reason!
+      reason.textContent = output.reason
+      inner.append(reason)
+    }
+  }
   block.append(inner)
   if (output.status === 'fresh') return
 

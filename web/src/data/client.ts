@@ -1,3 +1,4 @@
+import type { ChangeSet } from './changesets'
 import { humanFields, type DocId, type Manuscript, type Metadata, type Snapshot, type Summary } from '../domain/document'
 
 type Editable = Partial<Pick<Metadata, 'tags' | 'citations'>>
@@ -7,7 +8,7 @@ const path = '/api/docs'
 const documentPath = (id: DocId) => path + '/' + encodeURIComponent(id)
 
 export class HttpError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly docId?: DocId) {
     super(message)
   }
 }
@@ -23,15 +24,18 @@ export async function json(response: Response) {
   if (response.ok) return response.json()
   const data = await response.json().catch(() => null)
   if (response.status === 401) unauthorized.forEach(notify => notify())
-  throw new HttpError(response.status, data?.error || '文稿请求失败')
+  throw new HttpError(response.status, data?.error || '文稿请求失败', data?.docId)
 }
 
 export async function loadLibrary(signal: AbortSignal) {
-  const response = await fetch(path, { signal })
+  const [response, changes] = await Promise.all([
+    fetch(path, { signal }), fetch('/api/changesets?view=summary', { signal }).then(json),
+  ])
+  if (!Array.isArray(changes)) throw new Error('变更单响应异常')
   const docs: Summary[] = await json(response)
   const treeVersion = response.headers.get('ETag')
   if (!Array.isArray(docs) || !treeVersion) throw new Error('文稿列表响应异常')
-  return { docs, treeVersion }
+  return { docs, treeVersion, changes: changes as ChangeSet[] }
 }
 
 export async function loadDocuments(signal: AbortSignal) {

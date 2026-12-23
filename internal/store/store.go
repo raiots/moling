@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"moling/internal/durable"
 )
 
 type Store struct {
@@ -76,7 +78,7 @@ func (s *Store) read(id string) (Document, error) {
 	if s.failure != nil {
 		return Document{}, s.failure
 	}
-	if id == "tokens" || !idPattern.MatchString(id) {
+	if id == "tokens" || id == "changesets" || !idPattern.MatchString(id) {
 		return Document{}, ErrUnknown
 	}
 	path := s.path(id)
@@ -175,5 +177,8 @@ func replace(path string, data []byte) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	return os.Rename(f.Name(), path)
+	if err := os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	return durable.SyncDir(filepath.Dir(path))
 }

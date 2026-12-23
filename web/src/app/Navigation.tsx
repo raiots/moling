@@ -48,7 +48,7 @@ export function Navigation({ session, state, reading, children }: Props & { chil
   const { draft, source, status, view } = state
   const editing = view === 'doc'
   const notice = view === 'ai' ? '' : state.notice
-  const { docs } = state.library
+  const { docs, changes } = state.library
   const memo = source.kind === 'memo'
   const pending = source.reviewStatus === 'pending'
   const dismiss = useCallback(() => {
@@ -103,6 +103,7 @@ export function Navigation({ session, state, reading, children }: Props & { chil
   return <div className={styles.workspace} data-docked={desktop && docked}>
     <div className={styles.column} inert={desktop && !docked}>
       <DirectoryPanel panel={directory} button={button} session={session} docs={docs} active={editing ? source.docId : ''} view={view}
+        pendingBatches={changes.filter(change => change.status === 'pending').length}
         busy={state.busy} notice={notice} desktop={desktop} expanded={expanded} toggle={toggle} onDismiss={dismiss} />
     </div>
     <div>

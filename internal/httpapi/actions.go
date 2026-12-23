@@ -4,24 +4,22 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
-	"unicode/utf8"
 
 	"moling/internal/store"
+	"moling/internal/strictjson"
 )
 
 func strict(data []byte, dst any) (map[string]json.RawMessage, bool) {
-	var fields map[string]json.RawMessage
-	if !utf8.Valid(data) || json.Unmarshal(data, &fields) != nil || fields == nil {
+	fields := strictjson.DecodeObject(data, dst)
+	if fields == nil {
 		return nil, false
 	}
 	for key, value := range fields {
-		if key != "parentId" && bytes.Equal(value, []byte("null")) {
+		if key != "parentId" && key != "proposedParentId" && bytes.Equal(value, []byte("null")) {
 			return nil, false
 		}
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	return fields, decoder.Decode(dst) == nil
+	return fields, true
 }
 
 func (a api) create(w http.ResponseWriter, r *http.Request) {

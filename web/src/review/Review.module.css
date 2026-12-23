@@ -97,3 +97,13 @@
 .outputs, .manuscript[data-returning] {
   animation: appear var(--motion-page) var(--ease-editorial);
 }
+
+.polish[data-action="delete"] {
+  color: var(--muted);
+  font: var(--small) / 1.7 var(--controls);
+  overflow-wrap: anywhere;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.manuscript .polish[data-action="delete"] { opacity: 1; }
+.reason { font: 16px / 1.7 var(--reading); }

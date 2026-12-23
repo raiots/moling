@@ -1,15 +1,22 @@
 import type { Editor } from '@tiptap/core'
 
+export function outputKey(node: HTMLElement) {
+  const { runId, groupId } = node.dataset
+  return runId && groupId ? JSON.stringify([runId, groupId]) : undefined
+}
+
+function row(element: Element) {
+  const node = element as HTMLElement
+  return { node, id: node.dataset.id ?? node.dataset.sourceId, output: outputKey(node) }
+}
+
 function blocks(editor: Editor) {
   const { dom } = editor.view
   if (dom.closest('article')?.hidden) {
     const outputs = dom.closest('main')!.querySelectorAll<HTMLElement>('[data-output-id]:not([data-ai-widget])')
-    return Array.from(outputs, node => ({ node, id: node.dataset.sourceId, group: node.dataset.groupId }))
+    return Array.from(outputs, row)
   }
-  return Array.from(dom.children, element => {
-    const node = element as HTMLElement
-    return { node, id: node.dataset.id ?? node.dataset.sourceId, group: node.dataset.groupId }
-  })
+  return Array.from(dom.children, row)
 }
 
 function layoutTop(node: HTMLElement) {
@@ -28,7 +35,7 @@ export function rememberPosition(editor: Editor) {
     return rect.bottom > top && rect.top < innerHeight
   }
   const id = selection.$head.depth && selection.$head.node(1).attrs.id
-  const cursor = id && rows.find(row => row.id === id && !row.group)
+  const cursor = id && rows.find(row => row.id === id && !row.output)
   const anchor = cursor && visible(cursor) ? cursor : rows.find(visible)
   const y = anchor && layoutTop(anchor.node)
   const order = new Map<string, number>()
@@ -46,7 +53,7 @@ export function rememberPosition(editor: Editor) {
       return
     }
     const targets = blocks(editor)
-    let target = targets.find(row => row.node === anchor.node || (anchor.group && row.group === anchor.group))
+    let target = targets.find(row => row.node === anchor.node || (anchor.output && row.output === anchor.output))
     if (!target && anchor.id) {
       const index = order.get(anchor.id)
       if (index === undefined) return

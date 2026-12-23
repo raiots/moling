@@ -13,6 +13,7 @@ type Props = {
   button: RefObject<HTMLButtonElement | null>
   session: WritingSession
   docs: Summary[]
+  pendingBatches: number
   view: View
   active: string
   busy: boolean
@@ -53,7 +54,7 @@ export const DirectoryPanel = memo(function DirectoryPanel(props: Props) {
     const row = panel.current?.querySelector('[data-page="' + CSS.escape(previous.approved) + '"]')
     row?.scrollIntoView({ block: 'nearest' })
   }, [panel, previous.approved])
-  const pending = pendingInbox(docs).length
+  const pending = pendingInbox(docs).length + props.pendingBatches
   function reveal(parent: string | null) {
     if (parent) setCollapsed(ids => ids.filter(id => id !== parent && !isDescendant(docs, id, parent)))
   }

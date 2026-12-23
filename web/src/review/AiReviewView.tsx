@@ -5,11 +5,10 @@ import { pendingProposals, reviewTargets } from '../domain/aiReview'
 import type { DocId, Summary } from '../domain/document'
 import { timestamp } from '../domain/timeline'
 import { pageTitle } from '../domain/tree'
+import { BatchList, type BatchProps } from './BatchList'
 import styles from './AiReview.module.css'
 
-export type AiReviewProps = {
-  docs: Summary[]
-  busy: boolean
+export type AiReviewProps = BatchProps & {
   notice?: string
   onOpen: (id: DocId) => void
   onApprove: (doc: Summary, parentId?: DocId | null) => Promise<void> | void
@@ -47,13 +46,17 @@ function Proposal({ doc, targets, busy, onApprove, onArchive }: ProposalProps) {
   </>
 }
 
-export function AiReviewView({ docs, busy, notice, onOpen, onApprove, onArchive }: AiReviewProps) {
+export function AiReviewView({ docs, changes, onReview, busy, notice, onOpen, onApprove, onArchive }: AiReviewProps) {
+  const batches = changes.filter(c => c.status === 'pending')
+  const history = changes.filter(c => c.status !== 'pending')
   const pending = useMemo(() => pendingProposals(docs), [docs])
   const targets = useMemo(() => reviewTargets(docs), [docs])
   return <section className={styles.view} aria-labelledby="review-title">
     <h1 id="review-title">审稿箱</h1>
     {notice && <p className={styles.notice} role="status">{notice}</p>}
-    {!pending.length && <p className={styles.empty}>当前没有待审文稿</p>}
+    <BatchList title="待审批变更" docs={docs} changes={batches} busy={busy} onReview={onReview} />
+    {!pending.length && !batches.length && <p className={styles.empty}>当前没有待审文稿</p>}
+    {!!batches.length && !!pending.length && <h2 className={styles.section}>待审文稿</h2>}
     {pending.map(doc =>
       <article key={doc.docId} className={styles.entry} aria-busy={busy}>
         <a className={styles.open} href={'?doc=' + encodeURIComponent(doc.docId)} onClick={event => {
@@ -72,5 +75,6 @@ export function AiReviewView({ docs, busy, notice, onOpen, onApprove, onArchive 
           onApprove={onApprove} onArchive={onArchive} />
       </article>
     )}
+    <BatchList title="已处理记录" docs={docs} changes={history} busy={busy} onReview={onReview} />
   </section>
 }

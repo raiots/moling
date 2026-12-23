@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"moling/internal/durable"
 )
 
 type Token struct {
@@ -111,7 +113,7 @@ func (s *Store) commit(records []stored) error {
 		return err
 	}
 	s.records = records
-	return nil
+	return durable.SyncDir(filepath.Dir(s.path))
 }
 
 func randomHex(n int) string {

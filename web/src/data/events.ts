@@ -2,6 +2,7 @@ import type { WritingSession } from './session'
 
 const mutations = [
   'doc.created', 'doc.updated', 'doc.moved', 'doc.approved', 'doc.archived',
+  'changeset.created', 'changeset.approved', 'changeset.dismissed', 'changeset.reverted',
   'catalog.updated', 'memo.created', 'memo.updated', 'review.updated', 'run.created',
 ]
 

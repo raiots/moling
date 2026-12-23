@@ -49,6 +49,8 @@ export function resolvePolishState(doc: JSONContent, runs: Run[]) {
         sourceId: status === 'fresh' || status === 'stale' ? source?.id : undefined,
         snapshotText: group.sources.length === 1 ? source?.snapshotText : undefined,
         status,
+        action: group.action || 'replace' as const,
+        reason: group.reason,
         outputs: group.outputs,
       }
     })
@@ -57,7 +59,9 @@ export function resolvePolishState(doc: JSONContent, runs: Run[]) {
 
 export function projectAiOnly(doc: JSONContent, runs: Run[]) {
   return resolvePolishState(doc, runs).flatMap(({ outputs, ...group }) =>
-    outputs.map(output => ({ ...group, ...output })))
+    group.action === 'delete'
+      ? [{ ...group, id: group.groupId, text: 'AI 建议删除此段' }]
+      : outputs.map(output => ({ ...group, ...output })))
 }
 
 export type PolishOutput = ReturnType<typeof projectAiOnly>[number]

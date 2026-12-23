@@ -61,3 +61,17 @@ test('flags reused source IDs within a batch but allows reuse across batches', (
   expect(projectAiOnly(doc, [...runs, { ...runs[0]!, runId: 'other' }]).map(o => o.status))
     .toEqual(['fresh', 'fresh', 'fresh', 'fresh'])
 })
+
+test('keeps deletion slots in run order with a stale source snapshot', () => {
+  const batch = structuredClone(runs)
+  const group = batch[0]!.groups[0]!
+  group.action = 'delete'
+  group.reason = '内容重复'
+  group.outputs = []
+  const changed = structuredClone(doc)
+  changed.content[0]!.content[0]!.text += '修改'
+  const items = projectAiOnly(changed, batch)
+  expect(items[0]).toMatchObject({ action: 'delete', reason: '内容重复', sourceId: 'p1', status: 'stale' })
+  expect(items[1]).toMatchObject({ id: 'a2', status: 'fresh' })
+  expect(humanFields({ ...sample, humanDoc: changed }).humanMarkdown).not.toContain('内容重复')
+})

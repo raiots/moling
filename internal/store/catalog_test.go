@@ -77,7 +77,8 @@ func TestAppendWithOrderGaps(t *testing.T) {
 	}
 }
 
-func TestResetDemo(t *testing.T) {
+func demoStore(t *testing.T) (*Store, func() error) {
+	t.Helper()
 	root := t.TempDir()
 	makefile, err := filepath.Abs("../../Makefile")
 	if err != nil {
@@ -93,6 +94,12 @@ func TestResetDemo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return s, reset
+}
+
+func TestResetDemo(t *testing.T) {
+	s, reset := demoStore(t)
+	data := s.data
 	initial := treeTag(t, s)
 	if _, err := s.Move("wing-modes", initial, nil, 0); err != nil {
 		t.Fatal(err)
@@ -118,7 +125,7 @@ func TestResetDemo(t *testing.T) {
 			t.Fatal(id)
 		}
 	}
-	other := filepath.Join(root, "custom")
+	other := filepath.Join(filepath.Dir(data), "custom")
 	if err := os.Rename(data, other); err != nil {
 		t.Fatal(err)
 	}
@@ -127,5 +134,36 @@ func TestResetDemo(t *testing.T) {
 	}
 	if reset() == nil || !bytes.Equal(mustRead(t, next.path("draft")), mustRead(t, filepath.Join(s.fixtures, "draft.json"))) {
 		t.Fatal("reset accepted a symlinked directory")
+	}
+}
+
+func TestResetDemoClearsHistoryAndPreservesUserData(t *testing.T) {
+	s, reset := demoStore(t)
+	keep := map[string][]byte{}
+	for _, kind := range []string{"doc", "memo"} {
+		d, err := s.Create(CreateRequest{Kind: kind, Title: "Keep"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		keep[s.path(d.DocID)] = mustRead(t, s.path(d.DocID))
+	}
+	keep[s.path("tokens")] = []byte("[]")
+	if err := os.WriteFile(s.path("tokens"), keep[s.path("tokens")], 0600); err != nil {
+		t.Fatal(err)
+	}
+	req := ChangeRequest{Title: "Move", Operations: []Operation{{Op: "move", DocID: "wing-modes"}}}
+	if _, err := s.CreateChangeSet(owner, req, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := reset(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(s.path("changesets")); !os.IsNotExist(err) {
+		t.Fatal("change history survived reset", err)
+	}
+	for path, original := range keep {
+		if !bytes.Equal(mustRead(t, path), original) {
+			t.Fatal("reset changed user data", path)
+		}
 	}
 }

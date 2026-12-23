@@ -1,3 +1,4 @@
+import { reviewBatch, type BatchAction } from './changesets'
 import type { DocId, Manuscript, Snapshot } from '../domain/document'
 import { extractInlineTags, memoText } from '../domain/timeline'
 import { archiveScope, mutate, refresh, type DirectoryAction, type Library } from './directory'
@@ -52,7 +53,7 @@ export class WritingSession {
     const library = await loadLibrary(timeout)
     if (signal.aborted || stale()) return false
     const current = library.docs.find(item => item.docId === source.docId)
-    const changed = current?.revision !== source.revision && source.reviewStatus !== 'archived'
+    const changed = current ? current.revision !== source.revision : source.reviewStatus !== 'archived'
     const next = checkRuns || changed ? await readDocument(source.docId, timeout) : undefined
     if (signal.aborted || stale()) return false
     if (JSON.stringify(before) !== JSON.stringify(library)) this.update({ library })
@@ -150,6 +151,18 @@ export class WritingSession {
       this.update({ library: await refresh() })
     } catch {
       if (!this.state.authExpired) this.notify('目录读取失败，请刷新后重试')
+    }
+  }
+
+  async reviewBatch(id: string, action: BatchAction) {
+    if (this.state.busy || this.state.view !== 'ai') return
+    this.request++
+    this.update({ busy: true, notice: '' })
+    try {
+      await reviewBatch(id, action, this.state.library.treeVersion)
+    } finally {
+      this.update({ busy: false })
+      await this.sync(false, AbortSignal.timeout(15000))
     }
   }
 

@@ -60,3 +60,15 @@
   .view h2 { font-size: 20px; }
   .actions button { min-height: 42px; }
 }
+
+.view .section {
+  margin-top: 32px;
+  font: var(--weight) var(--small) / 1.6 var(--controls);
+  color: var(--muted);
+}
+.operations {
+  padding-inline-start: 1.5em;
+  margin-block: 12px;
+  font: 16px / 1.8 var(--reading);
+}
+.operations li::marker { color: var(--muted); }

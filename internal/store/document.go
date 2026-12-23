@@ -6,13 +6,17 @@ import (
 	"errors"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
+
+	"moling/internal/strictjson"
 )
 
 var (
 	ErrUnknown      = errors.New("未知文稿")
 	ErrInvalid      = errors.New("人工稿结构无效")
+	ErrTooLarge     = errors.New("人工稿保存请求超过 2 MiB")
 	ErrCorrupt      = errors.New("文稿文件损坏，已保留原文件")
 	ErrConflict     = errors.New("版本冲突")
 	revisionPattern = regexp.MustCompile("^rev-([1-9][0-9]*)$")
@@ -46,6 +50,8 @@ type Run struct {
 }
 
 type Group struct {
+	Action  string   `json:"action,omitempty"`
+	Reason  string   `json:"reason,omitempty"`
 	ID      string   `json:"id"`
 	Sources []Source `json:"sources"`
 	Outputs []Output `json:"outputs"`
@@ -63,19 +69,11 @@ type Output struct {
 }
 
 func decode(data []byte, dst any) map[string]json.RawMessage {
-	var fields map[string]json.RawMessage
-	if !utf8.Valid(data) || json.Unmarshal(data, &fields) != nil {
-		return nil
-	}
+	fields := strictjson.DecodeObject(data, dst)
 	for _, key := range []string{"title", "humanMarkdown"} {
 		if v := fields[key]; len(v) == 0 || bytes.Equal(v, []byte("null")) {
 			return nil
 		}
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(dst) != nil {
-		return nil
 	}
 	return fields
 }
@@ -106,33 +104,50 @@ func parseDocument(id string, data []byte) (Document, error) {
 	if doc := d.Human.validatedDoc(); doc == nil || d.HumanMarkdown != humanMarkdown(d.Title, *doc) {
 		return Document{}, ErrCorrupt
 	}
-	if id == "draft" && len(d.Runs) != 0 || id == "sample" && len(d.Runs) != 1 {
-		return Document{}, ErrCorrupt
-	}
+	seen := map[string]bool{}
 	for _, r := range d.Runs {
-		if !r.valid(id) {
+		if seen[r.RunID] || !r.valid(id) {
 			return Document{}, ErrCorrupt
 		}
+		seen[r.RunID] = true
 	}
 	return d, nil
 }
 
+var digestPattern = regexp.MustCompile("^sha256:[0-9a-f]{64}$")
+
 func (r Run) valid(id string) bool {
-	if r.SchemaVersion != 1 || r.DocID != id || r.RunID == "" || !revisionPattern.MatchString(r.BaseRevision) ||
-		r.Origin != "ai" || r.Actor == "" || r.Label == "" || len(r.Groups) != 2 {
+	if r.SchemaVersion != 1 || r.DocID != id || strings.TrimSpace(r.RunID) == "" || !revisionPattern.MatchString(r.BaseRevision) ||
+		r.Origin != "ai" || strings.TrimSpace(r.Actor) == "" || strings.TrimSpace(r.Label) == "" || len(r.Groups) == 0 {
 		return false
 	}
 	groups, sources, outputs := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, g := range r.Groups {
-		if g.ID == "" || groups[g.ID] || len(g.Sources) != 1 || len(g.Outputs) != 1 {
+		if strings.TrimSpace(g.ID) == "" || groups[g.ID] || len(g.Sources) != 1 || len(g.Reason) > 4096 || !utf8.ValidString(g.Reason) {
 			return false
 		}
-		s, o := g.Sources[0], g.Outputs[0]
-		if s.ID == "" || sources[s.ID] || s.SnapshotText == "" || s.Digest != paragraphDigest([]node{{Type: "text", Text: &s.SnapshotText}}) ||
-			o.ID == "" || outputs[o.ID] || o.Text == "" {
+		s := g.Sources[0]
+		if s.ID == "" || sources[s.ID] || s.SnapshotText == "" || !digestPattern.MatchString(s.Digest) {
 			return false
 		}
-		groups[g.ID], sources[s.ID], outputs[o.ID] = true, true, true
+		groups[g.ID], sources[s.ID] = true, true
+		switch g.Action {
+		case "delete":
+			if len(g.Outputs) != 0 {
+				return false
+			}
+		case "", "replace":
+			if len(g.Outputs) != 1 {
+				return false
+			}
+			o := g.Outputs[0]
+			if strings.TrimSpace(o.ID) == "" || outputs[o.ID] || strings.TrimSpace(o.Text) == "" {
+				return false
+			}
+			outputs[o.ID] = true
+		default:
+			return false
+		}
 	}
 	return true
 }

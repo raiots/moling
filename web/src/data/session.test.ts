@@ -6,7 +6,7 @@ import { WritingSession } from './session'
 import { archiveScope } from './directory'
 
 const source = sample as Snapshot
-const library = { docs: [], treeVersion: 'tree-1' }
+const library = { changes: [], docs: [], treeVersion: 'tree-1' }
 
 it('merges new polish without touching the dirty manuscript or incrementing load', () => {
   const session = new WritingSession({ ...source, runs: [] }, library)
@@ -47,10 +47,10 @@ it('checks the original subtree against the library refreshed during the pre-arc
   const child = { ...root, docId: 'child', parentId: root.docId }
   const leaf = { ...root, docId: 'leaf', parentId: child.docId }
   const other = { ...root, docId: 'other' }
-  const before = { treeVersion: 'tree-1', docs: [root, child, leaf, other] }
+  const before = { changes: [], treeVersion: 'tree-1', docs: [root, child, leaf, other] }
   const scope = archiveScope(before, root.docId)
   const saved = { ...root, revision: 'rev-2' }
-  const after = { treeVersion: 'tree-2', docs: [saved, child, leaf, other] }
+  const after = { changes: [], treeVersion: 'tree-2', docs: [saved, child, leaf, other] }
   expect(scope.treeVersion).toBe('tree-1')
   expect(scope.matches(after)).toBe(true)
   expect(scope.matches({ ...after, docs: [saved, child, leaf, { ...other, parentId: child.docId }] })).toBe(false)

@@ -135,7 +135,8 @@ function WritingPage({ session, onLogout }: Access & { session: WritingSession }
       <TimelineView session={session} state={state} />
       {view === 'settings' && <SettingsView onLogout={onLogout} />}
       {view === 'search' && <SearchView docs={docs} onOpenDoc={id => session.open(id)} />}
-      {view === 'ai' && <AiReviewView docs={docs} busy={state.busy} notice={state.notice}
+      {view === 'ai' && <AiReviewView docs={docs} changes={state.library.changes}
+        onReview={(id, action) => session.reviewBatch(id, action)} busy={state.busy} notice={state.notice}
         onOpen={id => session.open(id)}
         onApprove={({ docId }, parentId) => session.directory({ type: 'approve', id: docId, parentId })}
         onArchive={({ docId }) => session.directory({ type: 'archive', id: docId })} />}
