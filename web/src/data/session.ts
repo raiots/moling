@@ -1,4 +1,5 @@
 import { editableDoc, type DocId, type Manuscript, type Snapshot } from '../domain/document'
+import { randomId } from '../domain/id'
 import { readDocument, writeDocument } from './client'
 
 export type SaveStatus = '已保存' | '未保存更改' | '正在保存' | '保存失败' | '版本冲突'
@@ -12,7 +13,7 @@ type State = {
 }
 
 function initial(source: Snapshot, load: number): State {
-  const humanDoc = editableDoc(source.humanDoc, crypto.randomUUID())
+  const humanDoc = editableDoc(source.humanDoc, randomId())
   return { source, draft: { title: source.title, humanDoc }, status: '已保存', composing: false, error: '', load }
 }
 

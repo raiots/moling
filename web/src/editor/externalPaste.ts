@@ -2,6 +2,7 @@ import { Mark } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import { DOMSerializer, Fragment, Slice, type Mark as ProseMirrorMark, type Node } from '@tiptap/pm/model'
 import { Plugin } from '@tiptap/pm/state'
+import { randomId } from '../domain/id'
 import { sanitizePaste } from './sanitizePaste'
 
 function addOrigin(content: Fragment, origin: ProseMirrorMark): Fragment {
@@ -25,7 +26,7 @@ export const ExternalPaste = Mark.create({
   parseHTML: () => [{ tag: 'span[data-origin="external-paste"]' }],
   renderHTML: () => ['span', { 'data-origin': 'external-paste', title: '外部粘贴' }, 0],
   addProseMirrorPlugins() {
-    const session = crypto.randomUUID()
+    const session = randomId()
     const serializer = DOMSerializer.fromSchema(this.editor.schema)
     const origin = this.type.create()
     let internal = false
