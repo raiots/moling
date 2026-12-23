@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -34,6 +35,22 @@ func validateListenAddr(addr string) error {
 	return nil
 }
 
+func formatStartupError(err error) string {
+	const prefix = "store initialization failed: "
+	switch {
+	case errors.Is(err, store.ErrCorrupt):
+		return prefix + "corrupt data file detected; original file preserved"
+	case errors.Is(err, store.ErrInvalid):
+		return prefix + "invalid document structure"
+	case errors.Is(err, store.ErrUnknown):
+		return prefix + "unknown document"
+	case errors.Is(err, store.ErrConflict):
+		return prefix + "version conflict"
+	default:
+		return err.Error()
+	}
+}
+
 func main() {
 	addr := env("KB_ADDR", "127.0.0.1:8080")
 	if err := validateListenAddr(addr); err != nil {
@@ -41,7 +58,7 @@ func main() {
 	}
 	s, err := store.New(env("KB_DATA_DIR", ".kb-data"), env("KB_FIXTURES_DIR", "fixtures"))
 	if err != nil {
-		log.Fatal(err)
+		log.Fatal(formatStartupError(err))
 	}
 	server := http.Server{
 		Addr:              addr,

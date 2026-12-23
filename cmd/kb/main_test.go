@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 )
 
 func TestValidateListenAddr(t *testing.T) {
@@ -35,14 +37,37 @@ func TestServerStartup(t *testing.T) {
 		return
 	}
 
-	command := func(addr string) *exec.Cmd {
+	command := func(addr, dataDir string) *exec.Cmd {
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		t.Cleanup(cancel)
 		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestServerStartup$")
 		cmd.Env = append(os.Environ(), "KB_TEST_SERVER=1", "KB_ADDR="+addr,
-			"KB_DATA_DIR="+t.TempDir(), "KB_FIXTURES_DIR=../../fixtures")
+			"KB_DATA_DIR="+dataDir, "KB_FIXTURES_DIR=../../fixtures")
 		return cmd
 	}
+
+	t.Run("corrupt batch", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, ".pending-batch")
+		const original = `{"Before":`
+		if err := os.WriteFile(path, []byte(original), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cmd := command("127.0.0.1:0", dir)
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err == nil || cmd.ProcessState == nil || cmd.ProcessState.ExitCode() <= 0 {
+			t.Fatalf("expected nonzero exit, got %v, %s", err, stderr.String())
+		}
+		log := stderr.String()
+		if !strings.Contains(log, "store initialization failed: corrupt data file") ||
+			strings.ContainsFunc(log, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+			t.Fatalf("expected English corruption diagnostic, got %q", log)
+		}
+		if data, err := os.ReadFile(path); err != nil || string(data) != original {
+			t.Fatalf("corrupt batch was not preserved: %v, %q", err, data)
+		}
+	})
 
 	occupied, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -50,13 +75,13 @@ func TestServerStartup(t *testing.T) {
 	}
 	defer occupied.Close()
 	for addr, reason := range map[string]string{"0.0.0.0:0": "only localhost or a loopback IP is allowed", occupied.Addr().String(): "listen tcp"} {
-		output, err := command(addr).CombinedOutput()
+		output, err := command(addr, t.TempDir()).CombinedOutput()
 		if err == nil || !strings.Contains(string(output), reason) || strings.Contains(string(output), "listening on") {
 			t.Fatalf("expected only the startup failure reason for %s, got %v, %s", addr, err, output)
 		}
 	}
 
-	cmd := command("127.0.0.1:0")
+	cmd := command("127.0.0.1:0", t.TempDir())
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
