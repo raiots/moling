@@ -1,8 +1,7 @@
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
 import { expect, test as isolated } from '@playwright/test'
 import { test, body, title, downloadText, save } from './helpers'
 import { capture } from './reviewHelpers'
+import { serverURL, withServer } from './testServer'
 
 test('双标签页版本冲突保留本地输入，显式导出、强制保存与重新加载', async ({ page, context }) => {
   const other = await context.newPage()
@@ -44,56 +43,49 @@ test('双标签页版本冲突保留本地输入，显式导出、强制保存�
   await expect(page.getByRole('status')).toHaveText('已保存')
 })
 
+isolated('端口占用时报告子进程退出原因，拒绝复用已运行的服务', async ({ request }, info) => {
+  await withServer(request, info.outputPath('first'), async () => {
+    const second = withServer(request, info.outputPath('second'), async () => {
+      throw new Error('误用了第一个服务的健康检查结果')
+    })
+    await expect(second).rejects.toThrow(/Go 服务提前退出[\s\S]*listen tcp 127\.0\.0\.1:18174/)
+  })
+})
+
 isolated('真实 Go 进程停服时失败可重试，重启两次后恢复格式和 ID', async ({ page, request, context }, info) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  const url = 'http://127.0.0.1:18174'
   const data = info.outputPath('snapshots')
-  async function start() {
-    const server = spawn('./bin/kb', [], {
-      cwd: '..', env: { ...process.env, KB_DATA_DIR: data, KB_ADDR: '127.0.0.1:18174' },
-    })
-    await once(server.stderr, 'data')
-    return server
-  }
-  let processHandle = await start()
-  async function stop() {
-    if (processHandle.exitCode !== null || processHandle.signalCode !== null) return
-    const exited = once(processHandle, 'exit')
-    processHandle.kill()
-    await exited
-  }
-  try {
-    await expect.poll(async () => (await request.get(url + '/healthz')).ok()).toBe(true)
-    await page.goto(url)
+  const id = await withServer(request, data, async () => {
+    await page.goto(serverURL)
     await expect(body(page)).toBeFocused()
-    const id = await body(page).locator('p').getAttribute('data-id')
-    await stop()
-    await page.keyboard.press('Control+i')
-    await page.keyboard.insertText('重启恢复')
-    await page.keyboard.press('Enter')
-    await page.evaluate(() => navigator.clipboard.writeText('外部摘录'))
-    await page.keyboard.press('Control+v')
-    await page.keyboard.press('Enter')
-    await page.keyboard.type('$x^2$')
-    await page.keyboard.press('Enter')
-    await page.keyboard.type('$$ ')
-    await page.getByLabel('LaTeX 源码').fill('x^2 + y^2')
-    await page.keyboard.press('Control+Enter')
-    await page.keyboard.press('Control+s')
-    await expect(page.getByRole('button', { name: /重试/ })).toBeVisible()
-    await expect(body(page).locator('em')).toHaveText('重启恢复')
-    processHandle = await start()
+    return body(page).locator('p').getAttribute('data-id')
+  })
+
+  await page.keyboard.press('Control+i')
+  await page.keyboard.insertText('重启恢复')
+  await page.keyboard.press('Enter')
+  await page.evaluate(() => navigator.clipboard.writeText('外部摘录'))
+  await page.keyboard.press('Control+v')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('$x^2$')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('$$ ')
+  await page.getByLabel('LaTeX 源码').fill('x^2 + y^2')
+  await page.keyboard.press('Control+Enter')
+  await page.keyboard.press('Control+s')
+  await expect(page.getByRole('button', { name: /重试/ })).toBeVisible()
+  await expect(body(page).locator('em')).toHaveText('重启恢复')
+
+  await withServer(request, data, async () => {
     await page.getByRole('button', { name: /重试/ }).click()
     await expect(page.getByRole('status')).toHaveText('已保存')
-    await stop()
-    processHandle = await start()
+  })
+  await withServer(request, data, async () => {
     await page.reload()
     await expect(body(page).locator('em')).toHaveText('重启恢复')
     await expect(body(page).locator('span[data-origin="external-paste"]')).toHaveText('外部摘录')
     await expect(body(page).locator('[data-math=inlineMath] .katex')).toBeVisible()
     await expect(body(page).locator('[data-math=blockMath] .katex')).toBeVisible()
     await expect(body(page).locator('p').first()).toHaveAttribute('data-id', id!)
-  } finally {
-    await stop()
-  }
+  })
 })

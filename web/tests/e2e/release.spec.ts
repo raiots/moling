@@ -1,5 +1,3 @@
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,9 +6,9 @@ import type { Snapshot } from '../../src/domain/document'
 import sample from '../../../fixtures/sample.json' with { type: 'json' }
 import { body, downloadText, menu, save, title } from './helpers'
 import { currentMode, switchMode } from './reviewHelpers'
+import { serverURL, withServer } from './testServer'
 import { path, proposal, row, tree, viewButton } from './treeFixture'
 
-const address = '127.0.0.1:18174'
 const inline = String.raw`Q_i = \int_0^L f(y)\phi_i(y)\,dy`
 const keyword = '翼展积分校核'
 const excerpt = '校核表外部摘录'
@@ -19,34 +17,9 @@ const tag = '#发布演练'
 const edited = '完成第二次复核 ' + tag
 
 test.use({
-  baseURL: 'http://' + address, viewport: { width: 1440, height: 840 },
+  baseURL: serverURL, viewport: { width: 1440, height: 840 },
   permissions: ['clipboard-read', 'clipboard-write'], colorScheme: 'light',
 })
-
-async function withServer<T>(page: Page, data: string, run: () => Promise<T>) {
-  const server = spawn('./bin/kb', [], {
-    cwd: '..',
-    env: { ...process.env, KB_DATA_DIR: data, KB_ADDR: address, KB_WEB_DIST_DIR: 'web/dist', KB_FIXTURES_DIR: 'fixtures' },
-  })
-  try {
-    await once(server, 'spawn')
-    await expect.poll(async () => {
-      const response = await page.request.get('/healthz', { timeout: 1000 }).catch(() => null)
-      return response?.json()
-    }).toMatchObject({ status: 'ok', mode: 'demo-local' })
-    expect(server.exitCode).toBeNull()
-    const result = await run()
-    expect(server.exitCode).toBeNull()
-    expect(server.signalCode).toBeNull()
-    return result
-  } finally {
-    if (server.exitCode === null && server.signalCode === null && server.pid) {
-      const exited = once(server, 'exit')
-      server.kill()
-      await exited
-    }
-  }
-}
 
 async function verifyBuild(page: Page) {
   const index = await page.request.get('/')
@@ -229,7 +202,7 @@ test('发布演练 · 从空白稿到审批、生产服务重启和多尺寸恢�
   })
   const data = await mkdtemp(join(tmpdir(), 'moling-release-'))
   try {
-    const { archived, memo, before } = await withServer(page, data, async () => {
+    const { archived, memo, before } = await withServer(page.request, data, async () => {
       await test.step('冷启动与生产资源核对', () => coldStart(page))
       await test.step('写入公式与外部粘贴', () => writeDraft(page))
       await test.step('三档阅读与人工稿导出', () => reviewSample(page))
@@ -243,7 +216,7 @@ test('发布演练 · 从空白稿到审批、生产服务重启和多尺寸恢�
       const before = await Promise.all(ids.map(id => snapshot(page, id)))
       return { archived, memo, before }
     })
-    await test.step('重启、刷新并核对快照和布局', () => withServer(page, data, async () => {
+    await test.step('重启、刷新并核对快照和布局', () => withServer(page.request, data, async () => {
       await page.reload()
       await verifyBuild(page)
       await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')

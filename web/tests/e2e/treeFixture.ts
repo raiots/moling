@@ -1,27 +1,15 @@
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
 import { expect, test as base, type Page } from '@playwright/test'
+import { serverURL, withServer } from './testServer'
 
 export const test = base.extend({
-  baseURL: 'http://127.0.0.1:18174',
+  baseURL: serverURL,
   page: async ({ page, request }, runTest, info) => {
-    const server = spawn('./bin/kb', [], {
-      cwd: '..', env: { ...process.env, KB_DATA_DIR: info.outputPath('library'), KB_ADDR: '127.0.0.1:18174' },
-    })
-    try {
-      await once(server.stderr, 'data')
-      await expect.poll(async () => (await request.get('/healthz')).ok()).toBe(true)
+    await withServer(request, info.outputPath('library'), async () => {
       await page.setViewportSize({ width: 1440, height: 840 })
       await page.goto('/')
       await expect(page.getByRole('dialog', { name: '文稿目录' })).toBeVisible()
       await runTest(page)
-    } finally {
-      if (server.exitCode === null && server.signalCode === null) {
-        const exited = once(server, 'exit')
-        server.kill()
-        await exited
-      }
-    }
+    })
   },
 })
 

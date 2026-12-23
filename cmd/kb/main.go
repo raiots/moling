@@ -51,6 +51,10 @@ func main() {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	log.Printf("本地演示 http://%s", addr)
-	log.Fatal(server.ListenAndServe())
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("本地演示 http://%s", listener.Addr().String())
+	log.Fatal(server.Serve(listener))
 }
