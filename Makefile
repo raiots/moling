@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-.PHONY: setup dev test e2e build run reset-demo server check-lines
+.PHONY: setup dev test e2e build run reset-demo server check-lines ci release-check
 
 setup:
 	go mod download
@@ -17,24 +17,32 @@ dev: server
 	wait -n "$$api" "$$ui"
 
 check-lines:
-	@set -eu; \
-	test "$$(wc -l < AGENTS.md)" -le 200 || { echo "AGENTS.md 超过 200 行"; exit 1; }; \
-	find cmd internal web/src \( \( -name '*.go' ! -name '*_test.go' \) -o -name '*.css' \) | \
-	while IFS= read -r f; do \
-		n=$$(awk 'NF' "$$f" | wc -l); \
-		if [ "$$n" -gt 500 ]; then echo "$$f 非空行 $$n 超过 500 行上限"; exit 1; fi; \
-	done
+	bash scripts/check-guardrails.sh
 
 test: check-lines
 	go vet ./...
-	go test ./...
-	cd web && pnpm lint && pnpm typecheck && pnpm test
+	go test $(GO_TEST_FLAGS) ./...
+	cd web && pnpm lint && pnpm typecheck && pnpm deadcode && pnpm test
+
+ci:
+	$(MAKE) test GO_TEST_FLAGS="-race -count=1"
+	$(MAKE) e2e
+	@echo "CI 通过。工程约束、Go 竞态与兼容性、前端检查、生产构建和全量浏览器测试均已完成。"
+
+release-check: ci
+	@echo "使用同一份生产构建和全新数据目录，单独复测发布流程。"
+	$(call run_e2e,tests/e2e/release.spec.ts)
+	@echo "发布检查通过。生产资源一致，重启后数据与主题恢复，375、768、1440 px 无横向溢出，浏览器错误为零。"
 
 e2e: build
+	$(call run_e2e)
+
+define run_e2e
 	@set -eu; \
 	data=$$(mktemp -d); \
 	trap 'rm -rf -- "$$data"' EXIT; \
-	cd web && KB_E2E_DATA_DIR="$$data" pnpm e2e
+	cd web && KB_E2E_DATA_DIR="$$data" pnpm e2e $(1) $(PLAYWRIGHT_ARGS)
+endef
 
 build: server
 	cd web && pnpm build

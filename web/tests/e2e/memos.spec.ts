@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { body, save, title } from './helpers'
 import { captureDelight, path, proposal, row, test, tree, viewButton } from './treeFixture'
-import type { Snapshot, Summary } from '../../src/domain/document'
+import { humanFields, type Snapshot, type Summary } from '../../src/domain/document'
 import { humanMarkdown } from '../../src/domain/markdown'
 
 const timeline = (p: Page) => viewButton(p, '随记')
@@ -101,8 +101,66 @@ test('快捷发布多行随记，编辑、刷新后保留正文、类型与唯�
   await expect(tree(page).locator('[data-page]')).toHaveCount(4)
   await expect(row(page, id)).toHaveCount(0)
   const updated = await read()
-  expect(updated).toMatchObject({ kind: 'memo', parentId: null, docId: id })
+  expect(updated).toMatchObject({ kind: 'memo', parentId: null, docId: id, createdAt: memo.createdAt })
   expect(updated.humanDoc.content!.map(n => n.attrs?.id)).toEqual(ids)
+})
+
+for (const kind of ['externalPaste', 'blockquote']) {
+  test(`时间流${kind === 'externalPaste' ? '双击' : '回车'}打开正文编辑器，保存后保留 ${kind} 和段落 ID`, async ({ page, request }) => {
+    const text = { type: 'text', text: '原始摘录' }
+    const paragraph = { type: 'paragraph', attrs: { id: 'excerpt' }, content: [text] }
+    const first = kind === 'externalPaste'
+      ? { ...paragraph, content: [{ ...text, marks: [{ type: kind }] }] }
+      : { type: kind, content: [paragraph] }
+    const last = { type: 'paragraph', attrs: { id: 'end' }, content: [{ type: 'text', text: '记录' }] }
+    const response = await request.post('/api/docs', { data: {
+      kind: 'memo', humanDoc: { type: 'doc', content: [first, last] },
+    } })
+    expect(response.status()).toBe(201)
+    const memo: Snapshot = await response.json()
+    await page.reload()
+    await timeline(page).click()
+    await compose(page).fill('未发布的随记')
+    const entry = entries(page).filter({ hasText: '原始摘录' })
+    if (kind === 'externalPaste') await entry.locator('p').dblclick()
+    else await entry.press('Enter')
+    await expect(body(page)).toBeEditable()
+    await expect(page.locator('.tiptap')).toHaveCount(1)
+    const selector = kind === 'externalPaste' ? '[data-origin="external-paste"]' : 'blockquote'
+    await expect(body(page).locator(selector)).toHaveText('原始摘录')
+    await expect(page.getByRole('button', { name: '更多操作' })).toHaveCount(0)
+    if (kind === 'blockquote') {
+      for (const width of [1440, 768, 375]) {
+        await page.setViewportSize({ width, height: 840 })
+        await expect(path(page).getByRole('button', { name: '随记' })).toBeInViewport()
+        await shoot(page, 'memo-rich-' + width)
+      }
+    }
+    await body(page).press('Control+End')
+    await page.keyboard.insertText('补充')
+    await path(page).getByRole('button', { name: '随记' }).click()
+    await expect(compose(page)).toHaveValue('未发布的随记')
+    await expect(entry).toContainText('记录补充')
+    const saved: Snapshot = await (await request.get('/api/docs/' + memo.docId)).json()
+    expect(saved.createdAt).toBe(memo.createdAt)
+    expect(saved.humanDoc.content).toEqual([first, { ...last, content: [{ type: 'text', text: '记录补充' }] }])
+  })
+}
+
+test('另一窗口给当前随记添加来源标记后，时间流打开最新富文本快照', async ({ page, request }) => {
+  await page.goto('/?doc=memo-1')
+  await expect(body(page)).toContainText('下次反演')
+  await path(page).getByRole('button', { name: '随记' }).click()
+  const url = '/api/docs/memo-1'
+  const current = await request.get(url)
+  const memo: Snapshot = await current.json()
+  memo.humanDoc.content![0]!.content = [{ type: 'text', text: '最新摘录', marks: [{ type: 'externalPaste' }] }]
+  const response = await request.put(url + '/human', {
+    headers: { 'If-Match': current.headers().etag! }, data: humanFields(memo),
+  })
+  expect(response.status()).toBe(200)
+  await entries(page).last().press('Enter')
+  await expect(body(page).locator('[data-origin="external-paste"]')).toHaveText('最新摘录')
 })
 
 test('引用两条随记创作，改名移动和刷新保留关联，解除和补充引用均不改原随记', async ({ page, request }) => {
@@ -300,6 +358,7 @@ test('从搜索打开后原位编辑同一条随记，再次打开时显示最�
     await page.getByRole('searchbox').fill(query)
     await page.getByRole('listitem').click()
     await expect(body(page)).toContainText(query)
+    await expect(page.getByRole('button', { name: '更多操作' })).toHaveCount(0)
     if (query === '重新核验') break
     await timeline(page).click()
     await entries(page).last().press('Enter')

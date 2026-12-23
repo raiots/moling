@@ -13,7 +13,7 @@ func (s *Store) Archive(id, ifMatch string) (Document, error) {
 	if !ok {
 		return Document{}, ErrUnknown
 	}
-	if ifMatch != root.ETag() && (!root.inTree() || ifMatch != `"`+docs.version()+`"`) {
+	if ifMatch != `"`+docs.version()+`"` && (root.inTree() || ifMatch != root.ETag()) {
 		return root, ErrConflict
 	}
 	if !root.inTree() && root.ReviewStatus != "pending" {

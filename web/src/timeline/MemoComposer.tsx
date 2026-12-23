@@ -3,7 +3,7 @@ import { readDocument } from '../data/client'
 import type { WritingSession } from '../data/session'
 import type { Snapshot } from '../domain/document'
 import { randomId } from '../domain/id'
-import { editMemo, memoDoc, memoText, timestamp } from '../domain/timeline'
+import { canInlineEditMemo, editMemo, memoDoc, memoText, timestamp } from '../domain/timeline'
 import styles from './Timeline.module.css'
 
 type Edit = { source: Snapshot; humanDoc: Snapshot['humanDoc'] }
@@ -40,6 +40,11 @@ export function useMemoComposer(session: WritingSession, visible: boolean) {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)])
       const memo = await readDocument(id, signal)
       if (controller.signal.aborted || session.get().view !== 'timeline') return
+      if (!canInlineEditMemo(memo.humanDoc)) {
+        setEdit(undefined)
+        await session.open(memo)
+        return
+      }
       setEdit({ source: memo, humanDoc: memo.humanDoc })
     } catch {
       if (!controller.signal.aborted) {

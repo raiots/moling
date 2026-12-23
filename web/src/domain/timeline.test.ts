@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import memo from '../../../fixtures/memo-1.json'
 import type { Summary } from './document'
-import { collectTags, editMemo, memoText, extractInlineTags, filterTimeline, resolveCitations, type TimelineFilter } from './timeline'
+import { canInlineEditMemo, collectTags, editMemo, memoText, extractInlineTags, filterTimeline, resolveCitations, type TimelineFilter } from './timeline'
 
 const first = { ...memo, excerpt: memo.humanMarkdown, hasPolish: false } as Summary
 const docs: Summary[] = [
@@ -38,16 +38,51 @@ test('仅解析有效随记，按引用顺序返回，过滤失效与重复 ID',
   expect(resolveCitations(docs, ['memo-1', 'ai', 'missing', 'z', 'z', 'pending', 'archived'])).toEqual([first, docs[0]])
 })
 
-test('编辑重复段时保留段落 ID 与原有格式，拆段分配新 ID，并段保留首段', () => {
+test('原位编辑仅接受纯文本段落和无标记硬换行', () => {
+  const text = { type: 'text', text: '摘录' }
+  const paragraph = { type: 'paragraph', content: [text, { type: 'hardBreak' }, text] }
+  const doc = { type: 'doc', content: [paragraph, { type: 'paragraph' }] }
+  expect(canInlineEditMemo(doc)).toBe(true)
+  expect(canInlineEditMemo(paragraph)).toBe(false)
+  for (const type of ['blockquote', 'bulletList', 'orderedList', 'codeBlock', 'heading', 'blockMath']) {
+    expect(canInlineEditMemo({ ...doc, content: [paragraph, { type, content: [paragraph] }] })).toBe(false)
+  }
+  for (const node of [
+    { type: 'inlineMath', attrs: { latex: 'x' } },
+    { type: 'hardBreak', marks: [{ type: 'bold' }] },
+    ...['externalPaste', 'bold', 'link'].map(type => ({ ...text, marks: [{ type }] })),
+  ]) {
+    const rich = { ...doc, content: [paragraph, { ...paragraph, content: [text, node] }] }
+    expect(canInlineEditMemo(rich)).toBe(false)
+    expect(() => editMemo(rich, '替换', 2, () => 'new')).toThrow('正文编辑器')
+  }
+})
+
+test('原位替换多段正文保留段落 ID 和段内硬换行', () => {
+  const original = {
+    type: 'doc', content: [
+      { type: 'paragraph', attrs: { id: 'a' }, content: [{ type: 'text', text: '甲' }, { type: 'hardBreak' }, { type: 'text', text: '乙' }] },
+      { type: 'paragraph', attrs: { id: 'b' }, content: [{ type: 'text', text: '丙' }] },
+    ],
+  }
+  const value = '第一行\n第二行\n另一段'
+  const updated = editMemo(original, value, value.length, () => 'new')
+  expect(memoText(updated)).toBe(value)
+  expect(updated.content!.map(p => p.attrs?.id)).toEqual(['a', 'b'])
+  expect(updated.content![0]!.content![1]).toEqual({ type: 'hardBreak' })
+  expect(memoText(original)).toBe('甲\n乙\n丙')
+})
+
+test('编辑重复段时保留段落 ID，拆段分配新 ID，并段保留首段', () => {
   const nextId = () => 'new'
   const original = {
     type: 'doc', content: [
-      { type: 'paragraph', attrs: { id: 'first' }, content: [{ type: 'text', text: '重复', marks: [{ type: 'bold' }] }] },
+      { type: 'paragraph', attrs: { id: 'first' }, content: [{ type: 'text', text: '重复' }] },
       { type: 'paragraph', attrs: { id: 'last' }, content: [{ type: 'text', text: '重复' }] },
     ],
   }
   const updated = editMemo(original, '重复。\n重复', 3, nextId)
-  expect(updated.content![0]!.content![0]).toEqual(original.content[0]!.content[0])
+  expect(updated.content![0]!.attrs).toEqual(original.content[0]!.attrs)
   expect(updated.content![1]).toEqual(original.content[1])
   const split = editMemo(updated, '重复。\n重\n复', 6, nextId)
   expect(memoText(split)).toBe('重复。\n重\n复')

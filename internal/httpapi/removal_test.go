@@ -39,17 +39,13 @@ func TestArchiveSubtree(t *testing.T) {
 			s.request(t, "POST", docs, "", `{"kind":"doc","parentId":`+parent+`}`, 201)
 			before, h := s.request(t, "GET", docs, "", "", 200)
 			s.request(t, "POST", target, "", "", 428)
-			for _, tag := range []string{old.Get("ETag"), v2, "*", "rev-1"} {
+			for _, tag := range []string{old.Get("ETag"), v1, v2, "*", "rev-1"} {
 				s.request(t, "POST", target, tag, "", 412)
 			}
 			if got, _ := s.request(t, "GET", docs, "", "", 200); got != before {
 				t.Fatal("冲突后目录发生变化")
 			}
-			tag := h.Get("ETag")
-			if id == "draft" {
-				tag = v1
-			}
-			s.request(t, "POST", target, tag, "", 200)
+			s.request(t, "POST", target, h.Get("ETag"), "", 200)
 			after, h2 := s.request(t, "GET", docs, "", "", 200)
 			var list []store.Summary
 			if h2.Get("ETag") == h.Get("ETag") || json.Unmarshal([]byte(after), &list) != nil || len(list) != 8-len(archived) {
@@ -104,6 +100,39 @@ func TestArchiveSubtree(t *testing.T) {
 	}
 }
 
+func TestArchiveAfterChildCreated(t *testing.T) {
+	s := start(t)
+	root, original := s.request(t, "GET", sample, "", "", 200)
+	_, old := s.request(t, "GET", docs, "", "", 200)
+	data, _ := s.request(t, "POST", docs, "", `{"kind":"doc","parentId":"sample"}`, 201)
+	var child store.Document
+	if err := json.Unmarshal([]byte(data), &child); err != nil || child.ParentID == nil || *child.ParentID != "sample" {
+		t.Fatal(data, err)
+	}
+	before, current := s.request(t, "GET", docs, "", "", 200)
+	if old.Get("ETag") == current.Get("ETag") || original.Get("ETag") != v1 {
+		t.Fatal(old, current, original)
+	}
+	if got, h := s.request(t, "GET", sample, "", "", 200); got != root || h.Get("ETag") != v1 {
+		t.Fatal("新建子页改变了根页面")
+	}
+	for _, tag := range []string{original.Get("ETag"), old.Get("ETag")} {
+		s.request(t, "POST", sample+"/archive", tag, "", 412)
+		if got, h := s.request(t, "GET", docs, "", "", 200); got != before || h.Get("ETag") != current.Get("ETag") {
+			t.Fatal("归档冲突改变了目录", tag)
+		}
+		if got, _ := s.request(t, "GET", docs+"/"+child.DocID, "", "", 200); got != data {
+			t.Fatal("归档冲突改变了新子页", tag)
+		}
+	}
+}
+
+func TestArchivePendingWithTreeVersion(t *testing.T) {
+	s := start(t)
+	_, h := s.request(t, "GET", docs, "", "", 200)
+	s.request(t, "POST", docs+"/ai-inbox-1/archive", h.Get("ETag"), "", 200)
+}
+
 func TestArchiveBoundariesAndReferences(t *testing.T) {
 	s := start(t)
 	before, _ := s.request(t, "GET", docs, "", "", 200)
@@ -119,7 +148,8 @@ func TestArchiveBoundariesAndReferences(t *testing.T) {
 	if err := json.Unmarshal([]byte(data), &d); err != nil {
 		t.Fatal(err)
 	}
-	s.request(t, "POST", sample+"/archive", v1, "", 200)
+	_, h := s.request(t, "GET", docs, "", "", 200)
+	s.request(t, "POST", sample+"/archive", h.Get("ETag"), "", 200)
 	data, _ = s.request(t, "GET", docs+"/"+d.DocID, "", "", 200)
 	if json.Unmarshal([]byte(data), &d) != nil || !slices.Equal(d.Citations, []string{"memo-2", "sensor-grid", "memo-1"}) || d.SortOrder != 1 || d.Revision != "rev-2" {
 		t.Fatal(data)

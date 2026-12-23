@@ -20,7 +20,7 @@
   inset: 2px auto 2px 2px;
   width: calc((100% - 4px) / 3);
   border-radius: 7px;
-  background: light-dark(var(--paper), #414940);
+  background: var(--slider);
   box-shadow: 0 1px 2px rgb(0 0 0 / 9%), inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
   transition: transform 220ms var(--ease-editorial);
   pointer-events: none;

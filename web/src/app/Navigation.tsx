@@ -113,7 +113,7 @@ export function Navigation({ session, state, reading, children }: Props & { chil
           ? <button onClick={() => session.save()}>保存失败，重试</button>
           : pending ? '待确认' : status}</div>}
         {editing && !memo && !pending && <ModeSwitch reading={reading} />}
-        {editing && !pending && <Menu.Root modal={false}>
+        {editing && !memo && !pending && <Menu.Root modal={false}>
           <Menu.Trigger aria-label="更多操作" className={styles.more}>⋯</Menu.Trigger>
           <Menu.Portal>
             <Menu.Content className={styles.menu + ' ' + styles.single} align="end" sideOffset={6} collisionPadding={8}>

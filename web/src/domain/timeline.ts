@@ -65,67 +65,78 @@ export function memoText(node: JSONContent): string {
   return (node.content ?? []).map(memoText).join(inline ? '' : '\n')
 }
 
-function inlineSlice(block: JSONContent, start: number, end: number) {
-  if (start === end) return []
-  if (!['paragraph', 'heading', 'codeBlock'].includes(block.type ?? '')) {
-    return [{ type: 'text', text: memoText(block).slice(start, end) }]
-  }
-  const nodes: JSONContent[] = []
-  let offset = 0
-  for (const node of block.content ?? []) {
-    const text = memoText(node)
-    const limit = offset + text.length
-    if (offset >= start && limit <= end) nodes.push(node)
-    else if (limit > start && offset < end) {
-      const part = text.slice(Math.max(0, start - offset), end - offset)
-      if (part) nodes.push({ type: 'text', text: part, marks: node.marks })
+export function canInlineEditMemo(doc: JSONContent): boolean {
+  if (doc.type !== 'doc' || doc.marks?.length || !doc.content) return false
+  return doc.content.every(block => {
+    if (block.type !== 'paragraph' || block.marks?.length) return false
+    return (block.content ?? []).every(node => {
+      if (node.marks?.length || node.content?.length) return false
+      return node.type === 'hardBreak' || (node.type === 'text' && typeof node.text === 'string')
+    })
+  })
+}
+
+function memoLines(blocks: JSONContent[]) {
+  const lines: { start: JSONContent; text: string }[] = []
+  for (const block of blocks) {
+    let line = { start: block, text: '' }
+    lines.push(line)
+    for (const node of block.content ?? []) {
+      const parts = memoText(node).split('\n')
+      line.text += parts[0]
+      for (const text of parts.slice(1)) {
+        line = { start: node, text }
+        lines.push(line)
+      }
     }
-    offset = limit
   }
-  return nodes
+  return lines
+}
+
+// 文本框中的换行可能来自段落边界、硬换行或文本本身，编辑时保留原有边界类型。
+function memoBlocks(lines: ReturnType<typeof memoLines>) {
+  const blocks: JSONContent[] = []
+  let content: JSONContent[] = []
+  for (const { start, text } of lines) {
+    if (start.type === 'paragraph') {
+      content = []
+      blocks.push({ ...start, content })
+    } else if (start.type === 'hardBreak') {
+      content.push(start)
+    } else {
+      const previous = content.at(-1)
+      if (previous?.type === 'text') previous.text += '\n' + text
+      else content.push({ type: 'text', text: '\n' + text })
+      continue
+    }
+    if (text) content.push({ type: 'text', text })
+  }
+  return blocks
 }
 
 // 用输入后的光标限定本次替换范围，避免在重复段落之间重新分配 ID。
 export function editMemo(doc: JSONContent, value: string, caret: number, nextId: () => string): JSONContent {
-  const blocks = doc.content ?? []
-  const lines = blocks.map(memoText)
-  const before = lines.join('\n')
+  if (!canInlineEditMemo(doc)) throw new Error('请使用正文编辑器修改富文本随记')
+  if (!doc.content?.length) return memoDoc(value, nextId)
+  const lines = memoLines(doc.content)
+  const before = lines.map(line => line.text).join('\n')
   if (value === before) return doc
-  if (!blocks.length) return memoDoc(value, nextId)
   let suffix = 0
   while (value.length - suffix > caret && before.at(-suffix - 1) === value.at(-suffix - 1)) suffix++
   let from = 0
   while (from < Math.min(caret, before.length - suffix) && before[from] === value[from]) from++
-  if (from && /[\uD800-\uDBFF]/.test(value[from - 1]!)) from--
   const inserted = value.slice(from, value.length - suffix)
   let first = 0
-  let last = blocks.length - 1
-  while (from > lines[first]!.length) from -= lines[first++]!.length + 1
-  while (suffix > lines[last]!.length) suffix -= lines[last--]!.length + 1
-  const left = blocks[first]!
-  const right = blocks[last]!
-  const end = lines[last]!.length
-  const replacement = memoDoc(inserted, nextId).content!
-  const head = replacement[0]!
-  const tail = replacement.at(-1)!
-  if (left.type === 'paragraph') head.attrs = left.attrs
-  if (first === last && head === tail && ['heading', 'codeBlock'].includes(left.type ?? '')) {
-    head.type = left.type
-    head.attrs = left.attrs
-  }
-  head.content = [...inlineSlice(left, 0, from), ...head.content!]
-  tail.content = [...tail.content!, ...inlineSlice(right, end - suffix, end)]
-  for (const paragraph of new Set([head, tail])) {
-    const merged: JSONContent[] = []
-    for (const node of paragraph.content!) {
-      const prior = merged.at(-1)
-      if (prior?.text && node.text && !prior.marks?.length && !node.marks?.length) {
-        merged[merged.length - 1] = { type: 'text', text: prior.text + node.text }
-      } else merged.push(node)
-    }
-    paragraph.content = merged
-  }
-  return { ...doc, content: [...blocks.slice(0, first), ...replacement, ...blocks.slice(last + 1)] }
+  let last = lines.length - 1
+  while (from > lines[first]!.text.length) from -= lines[first++]!.text.length + 1
+  while (suffix > lines[last]!.text.length) suffix -= lines[last--]!.text.length + 1
+  const replacement = inserted.split('\n').map((text, i) => ({
+    text, start: first + i <= last ? lines[first + i]!.start : { type: 'paragraph', attrs: { id: nextId() } },
+  }))
+  replacement[0]!.text = lines[first]!.text.slice(0, from) + replacement[0]!.text
+  if (suffix) replacement.at(-1)!.text += lines[last]!.text.slice(-suffix)
+  const content = memoBlocks([...lines.slice(0, first), ...replacement, ...lines.slice(last + 1)])
+  return { ...doc, content }
 }
 
 export function timestamp(iso: string) {

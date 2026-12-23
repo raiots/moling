@@ -43,6 +43,7 @@
   --accent: light-dark(#365f50, #abceb9);
   --muted: light-dark(#626760, #b9bdb4);
   --line: light-dark(#dedfd8, #41463e);
+  --slider: light-dark(var(--paper), #414940);
 }
 
 @media (prefers-reduced-motion: reduce) {

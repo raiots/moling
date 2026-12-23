@@ -1,6 +1,5 @@
 import { humanFields, type DocId, type Manuscript, type Metadata, type Snapshot, type Summary } from '../domain/document'
 
-export type { Summary }
 type Editable = Partial<Pick<Metadata, 'tags' | 'citations'>>
 type NewDocument = Partial<Manuscript> & Editable & Pick<Metadata, 'kind'> & { parentId?: DocId | null }
 

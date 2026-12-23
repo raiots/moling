@@ -167,10 +167,12 @@ export class WritingSession {
     this.update({ ...initial(next, this.state.load + 1), view })
   }
 
-  async open(id: DocId, discard = false, view: View = 'doc') {
+  async open(target: DocId | Snapshot, discard = false, view: View = 'doc') {
     if (this.state.busy || this.state.composing) return
     const request = ++this.request
-    if (id === this.state.source.docId && !discard) {
+    const id = typeof target === 'string' ? target : target.docId
+    const sameVersion = typeof target === 'string' || target.revision === this.state.source.revision
+    if (id === this.state.source.docId && sameVersion && !discard) {
       sessionStorage.removeItem('timeline')
       this.update({ view })
       return
@@ -179,7 +181,7 @@ export class WritingSession {
     if (this.saving || this.state.composing || (!discard && this.state.status !== '已保存')) return
     const previous = this.state.draft
     try {
-      const next = await readDocument(id)
+      const next = typeof target === 'string' ? await readDocument(id) : target
       const listed = this.state.library.docs.find(doc => doc.docId === id)
       if (listed?.revision !== next.revision) await this.refreshLibrary()
       if (request !== this.request || this.state.composing || this.saving || this.state.draft !== previous) return

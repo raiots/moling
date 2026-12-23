@@ -1,15 +1,26 @@
 # CI 与历史数据兼容性
 
-推送、拉取请求和手动触发均运行同一套检查。项目本地验收先执行 `make setup`，再按下表复测。
+本机先执行 `make setup`。推送和拉取请求运行 `make ci`，手动触发工作流运行 `make release-check`。两者共用下表的检查顺序，任一步失败即停止。
 
 | 层次 | 命令 | 检查范围 |
 | --- | --- | --- |
 | 工程约束 | `bash scripts/check-guardrails.sh` | 指令与源码行数、领域层依赖、原生交互与 HTML 注入、CSS 颜色令牌、回环监听校验、历史文件清单。违规输出文件和行号。 |
 | 存储与服务 | `go vet ./...`、`go test -race -count=1 ./...` | 真实文件与服务、并发冲突、历史数据升级、损坏保护。 |
-| 前端与构建 | 在 `web/` 执行 `pnpm lint && pnpm typecheck && pnpm test`，在根目录执行 `make build` | 静态检查、领域逻辑、编辑器事务与生产构建。 |
+| 前端与构建 | 在 `web/` 执行 `pnpm lint && pnpm typecheck && pnpm deadcode && pnpm test`，在根目录执行 `make build` | 静态检查、未使用文件与导出、冗余依赖、领域逻辑、编辑器事务与生产构建。 |
 | 浏览器 | `make e2e` | Chromium 访问 Go 托管的生产页面，在隔离目录验证编辑、目录、审批、持久化与多尺寸布局。 |
 
-CI 通过标准输入给 Make 传入附带 Playwright 报告参数的构建规则，保留原有临时目录清理逻辑。失败时上传 HTML 报告、失败跟踪、错误上下文和巡检截图，保留 7 天。解压后可在 `web/` 执行 `pnpm exec playwright show-trace <trace.zip 路径>`。
+本地 `make test` 执行前三层中的工程约束和测试。CI 通过 `GO_TEST_FLAGS` 启用 Go 竞态检测并关闭测试结果缓存，随后由 `make e2e` 的构建依赖生成 `bin/kb` 和 `web/dist`。Knip 从应用入口和 Vite、Vitest、Playwright 配置追踪引用，配置在 `web/knip.json`。新增入口或依赖后，在 `web/` 运行 `pnpm deadcode`。
+
+工作流通过 `PLAYWRIGHT_ARGS` 传入 `--reporter=line,html --trace=retain-on-failure`。失败时上传 HTML 报告、失败跟踪、错误上下文和巡检截图，保留 7 天。解压后可在 `web/` 执行 `pnpm exec playwright show-trace <trace.zip 路径>`。
+
+## 发布前演练
+
+`make release-check` 先执行完整 CI，再使用同一份构建单独运行 `web/tests/e2e/release.spec.ts`。全量测试和单独复测各自使用全新数据。Playwright 的通用服务监听 127.0.0.1:18173，演练在 127.0.0.1:18174 启动独立 Go 进程，退出时回收子进程并删除演练临时目录。
+
+1. 在默认桌面双栏检查目录开关、书本图标和三级文稿树。保存公式和外部粘贴内容，逐档核对人工 Markdown，跨级移动子页后归档。
+2. 发布带标签的随记，原位修改并核对创建时间。检索正文与标签，验证待审及归档稿隔离。确认提案入树并切换深色主题。
+3. 停服后以同一目录重启，刷新并逐份比较九份快照。检查审批归属、归档、随记时间、公式和粘贴来源。启动和重启均比对 HTML 及其引用的脚本、预加载模块、样式文件与磁盘构建，检查缓存头。
+4. 页面异常和控制台错误均须为零。375、768、1440 px 均检查页面宽度，截图写入 `bin/14-release/`。
 
 ## 维护基线
 

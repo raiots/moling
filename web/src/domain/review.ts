@@ -4,7 +4,7 @@ import { paragraphDigestSync } from './digest'
 
 export const modes = ['human-only', 'compare', 'ai-only'] as const
 export type Mode = typeof modes[number]
-export type PolishStatus = 'fresh' | 'stale' | 'unlinked' | 'ambiguous'
+type PolishStatus = 'fresh' | 'stale' | 'unlinked' | 'ambiguous'
 
 export function isLegacyMode(saved: string | null) {
   return saved === 'focus-human' || saved === 'focus-ai'

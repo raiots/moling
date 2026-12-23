@@ -43,13 +43,16 @@ make run
 
 ## 验证
 
-```sh
-make test
-make build
-make e2e
-```
+首次运行先执行 `make setup`。Linux 需要 Chromium 运行库，Go 竞态检测需要启用 cgo 并安装 C 编译器。
 
-`make test` 执行 Go 静态检查与集成测试、ESLint、TypeScript 和 Vitest。`make e2e` 会重新构建，在 `127.0.0.1:18173` 用独立临时数据运行 Chromium 测试，重启恢复用例另用 `127.0.0.1:18174`。Linux 需要具备 Chromium 运行库。布局与选区截图保存在 `web/test-results/`，阅读与验收截图保存在 `bin/04-verify/`，迭代前后截图见[设计记录](docs/DESIGN.md)。
+| 命令 | 适用范围 |
+| --- | --- |
+| `make test` | 工程约束、Go 静态检查与测试、ESLint、TypeScript、Knip 和 Vitest |
+| `make e2e` | 生成生产构建，在 127.0.0.1 的 18173、18174 端口运行全量 Chromium 测试 |
+| `make ci` | 顺序执行上述两组检查，Go 测试启用竞态检测并禁用测试结果缓存 |
+| `make release-check` | 完成 CI 后，复用同一份生产构建，在全新临时目录单独重跑发布演练 |
+
+发布演练从空白稿开始，覆盖公式、粘贴来源、三档阅读与人工稿导出、跨级移动、归档、随记编辑、搜索、审批和深色主题。重启独立 Go 进程后，核对快照、页面资源和布局。检查只使用演示副本。三种宽度的恢复截图在 `bin/14-release/`，其他巡检图见[设计记录](docs/DESIGN.md)。分项命令和历史兼容性基线见 [CI 说明](docs/CI_GUARDRAILS.md)。
 
 ## 演示范围与人工复测
 
