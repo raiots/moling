@@ -45,4 +45,4 @@ run: build
 reset-demo:
 	@test ! -L .kb-data && ! test .kb-data -ef fixtures
 	rm -f -- .kb-data/{draft,sample,wing-modes,sensor-grid,memo-1,memo-2,ai-inbox-1}.json \
-		.kb-data/{approvals.jsonl,.seeded,.deleted-draft,.deleted-sample,.pending-batch}
+		.kb-data/{approvals.jsonl,.seeded,.pending-batch}

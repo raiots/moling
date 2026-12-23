@@ -6,32 +6,23 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 )
 
 // 跨文件变更先保存原快照。启动时若提交未完成，恢复快照并撤销本次日志追加。
 type undoBatch struct {
-	Before  map[string][]byte
-	Removed []string
-	Offset  int64
-	Append  []byte
+	Before map[string][]byte
+	Offset int64
+	Append []byte
 }
 
 func (s *Store) journal() string { return filepath.Join(s.data, ".pending-batch") }
 func (s *Store) logPath() string { return filepath.Join(s.data, "approvals.jsonl") }
 
-func (s *Store) commitBatch(changes []Document, event *approval, removed ...string) error {
-	if len(changes) == 1 && event == nil && len(removed) == 0 {
+func (s *Store) commitBatch(changes []Document, event *approval) error {
+	if len(changes) == 1 && event == nil {
 		return s.save(changes[0])
 	}
-	undo := undoBatch{Before: make(map[string][]byte), Removed: removed}
-	for _, id := range removed {
-		before, err := regular(s.path(id))
-		if err != nil {
-			return err
-		}
-		undo.Before[id] = before
-	}
+	undo := undoBatch{Before: make(map[string][]byte)}
 	for _, d := range changes {
 		before, err := regular(s.path(d.DocID))
 		if err != nil {
@@ -70,17 +61,6 @@ func (s *Store) commitBatch(changes []Document, event *approval, removed ...stri
 			break
 		}
 	}
-	for _, id := range removed {
-		if err != nil {
-			break
-		}
-		if autoSeed(id) {
-			if err = replace(s.deletedSeed(id), []byte("1\n")); err != nil {
-				break
-			}
-		}
-		err = os.Remove(s.path(id))
-	}
 	if err == nil && event != nil {
 		err = s.appendEvent(undo.Append)
 	}
@@ -117,16 +97,11 @@ func (s *Store) recoverBatch() error {
 	if json.Unmarshal(data, &undo) != nil || len(undo.Before) == 0 || undo.Offset < 0 {
 		return ErrCorrupt
 	}
-	for _, id := range undo.Removed {
-		if undo.Before[id] == nil {
-			return ErrCorrupt
-		}
-	}
 	for id, snapshot := range undo.Before {
 		if _, err := parseDocument(id, snapshot); err != nil {
 			return err
 		}
-		if _, err := regular(s.path(id)); err != nil && !(errors.Is(err, os.ErrNotExist) && slices.Contains(undo.Removed, id)) {
+		if _, err := regular(s.path(id)); err != nil {
 			return err
 		}
 	}
@@ -147,13 +122,6 @@ func (s *Store) recoverBatch() error {
 	for id, snapshot := range undo.Before {
 		if err := replace(s.path(id), snapshot); err != nil {
 			return err
-		}
-	}
-	for _, id := range undo.Removed {
-		if autoSeed(id) {
-			if err := os.Remove(s.deletedSeed(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
 		}
 	}
 	return os.Remove(s.journal())

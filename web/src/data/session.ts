@@ -98,7 +98,7 @@ export class WritingSession {
 
   async directory(action: DirectoryAction) {
     if (this.state.busy || this.state.composing) return
-    if (action.type === 'create' || action.type === 'archive' || action.type === 'delete') {
+    if (action.type === 'create' || action.type === 'archive') {
       await this.save()
       if (this.state.status !== '已保存') return
     }

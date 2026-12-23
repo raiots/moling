@@ -5,6 +5,7 @@ import { useReading } from '../review/useReading'
 import { HoldCompare } from '../review/ModeMenu'
 import { ManuscriptEditor, useManuscript } from '../editor/ManuscriptEditor'
 import { AiReviewView } from '../review/AiReviewView'
+import { SettingsView } from '../settings/SettingsView'
 import { SearchView } from '../search/SearchView'
 import { TimelineView } from '../timeline/TimelineView'
 import { ProposalBar } from './ProposalBar'
@@ -98,6 +99,7 @@ function WritingPage({ session }: { session: WritingSession }) {
     </div>}
     <main aria-label={view === 'timeline' ? '随记时间流' : undefined}>
       <TimelineView session={session} state={state} />
+      {view === 'settings' && <SettingsView />}
       {view === 'search' && <SearchView docs={docs} onOpenDoc={id => session.open(id)} />}
       {view === 'ai' && <AiReviewView docs={docs} busy={state.busy} notice={state.notice}
         onOpen={id => session.open(id)}

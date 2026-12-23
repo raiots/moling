@@ -158,7 +158,7 @@ func TestRejectIncompleteLogAndChooseParent(t *testing.T) {
 	treeTag(t, s)
 }
 
-func TestRecoverInterruptedDeletion(t *testing.T) {
+func TestRecoverInterruptedSubtreeArchive(t *testing.T) {
 	s := library(t)
 	version := treeTag(t, s)
 	before := map[string][]byte{}
@@ -166,27 +166,22 @@ func TestRecoverInterruptedDeletion(t *testing.T) {
 	for _, id := range ids {
 		before[id] = mustRead(t, s.path(id))
 	}
-	data, err := json.Marshal(undoBatch{Before: before, Removed: ids})
+	if _, err := s.Archive("sample", version); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(undoBatch{Before: before, Append: mustRead(t, s.logPath())})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = os.WriteFile(s.journal(), data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(s.deletedSeed("sample"), []byte("1\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range ids[:2] {
-		if err = os.Remove(s.path(id)); err != nil {
-			t.Fatal(err)
-		}
-	}
 	next, err := New(s.data, s.fixtures)
 	if err != nil || treeTag(t, next) != version {
 		t.Fatal(err)
 	}
-	if _, err = os.Stat(s.deletedSeed("sample")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal(err)
+	if len(mustRead(t, next.logPath())) != 0 {
+		t.Fatal("中断归档的日志未回滚")
 	}
 	for _, id := range ids {
 		if !bytes.Equal(mustRead(t, next.path(id)), before[id]) {

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import { body, downloadText, save, title } from './helpers'
 import { path, row, test, tree, viewButton } from './treeFixture'
@@ -17,7 +18,8 @@ async function capture(page: Page, name: string) {
 async function pageMenu(page: Page, id: string) {
   await row(page, id).hover()
   await row(page, id).getByRole('button', { name: /页面菜单/ }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['归档页面', '删除页面'])
+  await expect(page.getByRole('menuitem')).toHaveText(['归档页面'])
+  await expect(page.getByText('删除页面', { exact: true })).toHaveCount(0)
 }
 
 for (const width of [1440, 1280, 1024, 768, 375]) {
@@ -82,7 +84,7 @@ test('三级路径与缩进高亮，点击祖先回到示例，精简菜单仅�
   const menu = page.getByRole('menu')
   await expect(menu.getByRole('menuitem')).toHaveText(['导出 Markdown'])
   await expect(menu).not.toContainText('导出人工 Markdown')
-  for (const label of ['外观', '聚焦效果']) await expect(menu.getByText(label)).toBeVisible()
+  await expect(menu).toHaveText('导出 Markdown')
   await expect(menu).toBeInViewport({ ratio: 1 })
   await capture(page, 'top-more-menu-1440')
   const text = await downloadText(page, () => menu.getByText('导出 Markdown').click())
@@ -103,8 +105,7 @@ test('深色时间流筛选菜单支持键盘，时间流隐藏导出', async ({
   await expect(page.getByRole('menuitemradio').first()).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
-  await more(page).click()
-  await expect(page.getByRole('menu')).not.toContainText('导出')
+  await expect(more(page)).toHaveCount(0)
 })
 
 test('归档当前稿所在子树，保留磁盘稿并切换文稿，刷新不复现', async ({ page, request }) => {
@@ -114,7 +115,7 @@ test('归档当前稿所在子树，保留磁盘稿并切换文稿，刷新不�
   await pageMenu(page, 'wing-modes')
   await page.getByRole('menuitem', { name: '归档页面' }).click()
   await expect(row(page, 'wing-modes')).toHaveCount(0)
-  await expect(title(page)).not.toHaveValue('测点布设记录')
+  await expect(title(page)).toHaveValue(sample.title)
   await page.reload()
   await expect(tree(page).locator('[data-page]')).toHaveCount(2)
   const archived = await (await request.get('/api/docs/sensor-grid')).json()
@@ -122,30 +123,27 @@ test('归档当前稿所在子树，保留磁盘稿并切换文稿，刷新不�
   expect(archived.humanMarkdown).toContain('归档前的修改')
 })
 
-test('子树删除确认与取消、清空后自动创建空白稿、刷新和 404', async ({ page, request }) => {
+test('仅归档整棵子树，刷新后目录和搜索排除归档稿，磁盘保留，清空目录后自动新建', async ({ page, request }, info) => {
   await row(page, 'sample').getByRole('link').click()
   await expect(title(page)).toHaveValue(sample.title)
-  const dialog = page.getByRole('dialog', { name: '删除页面' })
-  async function confirm(id: string, count: number) {
-    await pageMenu(page, id)
-    await page.getByRole('menuitem', { name: '删除页面' }).click()
-    await expect(dialog).toContainText('删除后不可恢复')
-    await expect(dialog).toContainText(count + ' 个子页面')
-  }
-  await confirm('sample', 2)
-  await page.keyboard.press('Escape')
-  await expect(dialog).toHaveCount(0)
-  await expect(row(page, 'sample')).toBeVisible()
-  await confirm('sample', 2)
-  await dialog.getByRole('button', { name: '删除页面' }).click()
+  await pageMenu(page, 'sample')
+  await page.getByRole('menuitem', { name: '归档页面' }).click()
   await expect(row(page, 'draft').getByRole('link')).toHaveAttribute('aria-current', 'true')
   await page.reload()
   await expect(tree(page).locator('[data-page]')).toHaveCount(1)
-  for (const id of ['sample', 'wing-modes', 'sensor-grid']) expect((await request.get('/api/docs/' + id)).status()).toBe(404)
-  await body(page).focus()
-  await page.keyboard.insertText('删除前的修改')
-  await confirm('draft', 0)
-  await dialog.getByRole('button', { name: '删除页面' }).click()
+  await viewButton(page, '搜索').click()
+  for (const id of ['sample', 'wing-modes', 'sensor-grid']) {
+    const archived = JSON.parse(await readFile(info.outputPath('library', id + '.json'), 'utf8'))
+    expect(archived).toMatchObject({ docId: id, reviewStatus: 'archived' })
+    expect(await (await request.get('/api/docs/' + id)).json()).toEqual(archived)
+    await page.getByRole('searchbox').fill(archived.title)
+    await expect(page.getByRole('status')).toHaveText('没有找到匹配的内容')
+  }
+  await row(page, 'draft').getByRole('link').click()
+  await expect(body(page)).toBeFocused()
+  await page.keyboard.insertText('归档前的修改')
+  await pageMenu(page, 'draft')
+  await page.getByRole('menuitem', { name: '归档页面' }).click()
   await expect(path(page)).toHaveText('未命名文稿')
   await expect(body(page)).toBeFocused()
   await page.keyboard.insertText('新建后继续编辑')
@@ -155,15 +153,25 @@ test('子树删除确认与取消、清空后自动创建空白稿、刷新和 4
   await expect(row(page, 'draft')).toHaveCount(0)
 })
 
-test('删除确认期间新增子页产生冲突，保留整个子树和当前稿', async ({ page, request }) => {
+test('归档前新增子页产生冲突，保留整个子树和当前稿', async ({ page, request }) => {
   await pageMenu(page, 'sample')
-  await page.getByRole('menuitem', { name: '删除页面' }).click()
   const child = await request.post('/api/docs', { data: { kind: 'doc', title: '新增子页', parentId: 'sample' } })
   expect(child.ok()).toBe(true)
-  await page.getByRole('dialog', { name: '删除页面' }).getByRole('button', { name: '删除页面' }).click()
+  await page.getByRole('menuitem', { name: '归档页面' }).click()
   await expect(page.getByRole('alert')).toContainText('目录已在其他页面更新')
   await expect(tree(page).getByText('新增子页')).toBeVisible()
   await expect(row(page, 'draft').getByRole('link')).toHaveAttribute('aria-current', 'true')
+})
+
+test('归档活动父页后跳过全部后代，打开下一篇文稿', async ({ page, request }) => {
+  const next = await request.post('/api/docs', { data: { kind: 'doc', title: '下一篇文稿' } })
+  expect(next.ok()).toBe(true)
+  await page.goto('/?doc=sample')
+  await expect(title(page)).toHaveValue(sample.title)
+  await pageMenu(page, 'sample')
+  await page.getByRole('menuitem', { name: '归档页面' }).click()
+  await expect(title(page)).toHaveValue('下一篇文稿')
+  await expect(row(page, (await next.json()).docId).getByRole('link')).toHaveAttribute('aria-current', 'true')
 })
 
 test('归档相邻页面后保持当前编辑器、更新排序版本并能继续保存', async ({ page, request }) => {

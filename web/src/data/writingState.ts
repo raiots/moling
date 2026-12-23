@@ -4,7 +4,7 @@ import { randomId } from '../domain/id'
 
 export type SaveStatus = '已保存' | '未保存更改' | '正在保存' | '保存失败' | '版本冲突'
 export type Draft = Manuscript & Pick<Snapshot, 'tags' | 'citations'>
-export type View = 'doc' | 'timeline' | 'search' | 'ai'
+export type View = 'doc' | 'timeline' | 'search' | 'ai' | 'settings'
 export type State = {
   library: Library
   view: View

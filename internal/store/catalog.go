@@ -72,9 +72,6 @@ func (s *Store) catalog() (catalog, error) {
 			continue
 		}
 		d, err := s.copySeed(id)
-		if err == ErrUnknown {
-			continue
-		}
 		if err != nil {
 			return nil, err
 		}

@@ -1,6 +1,6 @@
 import type { DocId, Snapshot } from '../domain/document'
 import { directoryPages, dropPosition, type DropZone } from '../domain/tree'
-import { approveDocument, archiveDocument, createDocument, deleteDocument, loadLibrary, moveDocument, readDocument } from './client'
+import { approveDocument, archiveDocument, createDocument, loadLibrary, moveDocument, readDocument } from './client'
 
 export type Library = Awaited<ReturnType<typeof loadLibrary>>
 export type DirectoryAction =
@@ -8,7 +8,6 @@ export type DirectoryAction =
   | { type: 'move'; id: DocId; target: DocId | null; zone: DropZone }
   | { type: 'approve'; id: DocId; parentId?: DocId | null }
   | { type: 'archive'; id: DocId }
-  | { type: 'delete'; id: DocId; version: string }
 
 export function refresh() {
   return loadLibrary(AbortSignal.timeout(15000))
@@ -21,7 +20,6 @@ async function submit(action: DirectoryAction, { docs, treeVersion }: Library, a
     if (!to) throw new Error('目标位置无效，请检查层级')
     return moveDocument(action.id, treeVersion, to.parentId, to.index)
   }
-  if (action.type === 'delete') return deleteDocument(action.id, action.version)
   const doc = action.id === active.docId ? active : docs.find(d => d.docId === action.id)
   if (!doc) throw new Error('未找到页面')
   const etag = '"' + doc.revision + '"'
@@ -58,15 +56,15 @@ export async function mutate(action: DirectoryAction, before: Library, active: S
     return { library, notice }
   }
   const saved = result.saved
-  if (action.type === 'create' && saved) return { library, open: saved.docId }
-  if (!current && (action.type === 'archive' || action.type === 'delete')) {
+  if (action.type === 'create') return { library, open: saved.docId }
+  if (!current && action.type === 'archive') {
     return replacement(library, before, active, previous)
   }
-  if (action.type === 'approve' && saved?.docId === active.docId) return { library, source: saved }
+  if (action.type === 'approve' && saved.docId === active.docId) return { library, source: saved }
 
   // 同级重排也会递增版本。只接纳目录变更，避免覆盖其他窗口的正文或标签。
   if (action.type !== 'approve' && current && current.revision !== active.revision) {
-    const next = saved?.docId === active.docId ? saved : await readDocument(active.docId)
+    const next = saved.docId === active.docId ? saved : await readDocument(active.docId)
     if (next.title === active.title && JSON.stringify(next.humanDoc) === JSON.stringify(active.humanDoc)
       && JSON.stringify(next.tags) === JSON.stringify(active.tags)
       && JSON.stringify(next.citations) === JSON.stringify(active.citations)) return { library, source: next }

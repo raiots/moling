@@ -83,17 +83,6 @@ func (a api) action(w http.ResponseWriter, r *http.Request) {
 		} else {
 			d, err = a.store.Approve(id, tag, req.ParentID)
 		}
-	case "DELETE /api/docs/{id}":
-		if _, ok := strict(data, &struct{}{}); !ok {
-			fail(w, 400, "删除参数无效")
-			return
-		}
-		d, err = a.store.Delete(id, tag)
-		if err == nil {
-			w.Header().Set("Cache-Control", "no-store")
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
 	case "POST /api/docs/{id}/archive":
 		if _, ok := strict(data, &struct{}{}); !ok {
 			fail(w, 400, "归档参数无效")

@@ -74,6 +74,11 @@ export function SearchView({ docs, onOpenDoc, initialQuery = '' }: SearchViewPro
     setResult(null)
   }
 
+  function clear() {
+    change('')
+    input.current?.focus()
+  }
+
   const hits = result?.hits.filter(hit => kind === 'all' || hit.kind === kind) ?? []
   let message = result?.error
   if (!query.trim()) message = '输入关键词搜索文稿和随记'
@@ -84,11 +89,17 @@ export function SearchView({ docs, onOpenDoc, initialQuery = '' }: SearchViewPro
     if (event.key !== 'Escape' || event.nativeEvent.isComposing || !query) return
     event.preventDefault()
     event.stopPropagation()
-    change('')
-    input.current?.focus()
+    clear()
   }}>
-    <input ref={input} className={styles.input} type="search" autoFocus aria-label="搜索"
-      placeholder="搜索文稿、随记或 #标签…" value={query} onChange={e => change(e.target.value)} />
+    <div className={styles.field}>
+      <input ref={input} className={styles.input} type="search" autoFocus aria-label="搜索"
+        placeholder="搜索文稿、随记或 #标签…" value={query} onChange={e => change(e.target.value)} />
+      {query && <button type="button" aria-label="清空搜索" onClick={clear}>
+        <svg viewBox="0 0 20 20" width="18" height="18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+          <path d="M5 5l10 10M15 5 5 15" />
+        </svg>
+      </button>}
+    </div>
     <div role="group" aria-label="类型筛选" className={styles.filters}>
       {(['all', 'doc', 'memo'] as const).map(key =>
         <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)}>

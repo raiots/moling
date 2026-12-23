@@ -7,7 +7,6 @@ import styles from './Directory.module.css'
 
 export type TreeActions = {
   archive: (id: string) => void
-  remove: (node: TreeNode) => void
   active: string
   panel: RefObject<HTMLDialogElement | null>
   collapsed: string[]
@@ -30,9 +29,8 @@ function PageMenu({ node, actions }: Props) {
     <Menu.Root modal={false} open={open} onOpenChange={setOpen}>
       <Menu.Trigger aria-label={'页面菜单 · ' + label} title="页面菜单" disabled={actions.busy}>⋯</Menu.Trigger>
       {open && <Menu.Portal container={actions.panel.current}>
-        <Menu.Content className={layout.menu} align="end" collisionPadding={8}>
+        <Menu.Content className={layout.menu + ' ' + layout.single} align="end" collisionPadding={8}>
           <Menu.Item onSelect={() => actions.archive(id)}>归档页面</Menu.Item>
-          <Menu.Item onSelect={() => actions.remove(node)}>删除页面</Menu.Item>
         </Menu.Content>
       </Menu.Portal>}
     </Menu.Root>

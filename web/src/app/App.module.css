@@ -50,7 +50,7 @@
 }
 .header > button { flex-shrink: 0; color: var(--ink); }
 .header > button:disabled { color: var(--accent); }
-.path { display: flex; align-items: center; min-width: 0; white-space: pre; }
+.path { display: flex; min-height: 36px; align-items: center; min-width: 0; white-space: pre; }
 .path button, .path [aria-current] {
   display: block;
   min-width: 0;
@@ -83,7 +83,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.menu.preferences { min-width: 188px; }
+.menu.single { min-width: 0; }
 .menu > div:not([role]) { padding: 6px 10px; font-size: 13px; }
 .menu [role^="menuitem"] {
   display: flex;
@@ -99,7 +99,6 @@
   background: var(--tint);
   color: var(--accent);
 }
-.menu [role="separator"] { border-top: 1px solid var(--line); margin: 6px; }
 
 .menu [role="menuitem"] { overflow-wrap: anywhere; text-align: start; }
 .toast {

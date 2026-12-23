@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test, body, title, openPage, menu } from './helpers'
+import { test, body, title, openPage } from './helpers'
 
 test('桌面、平板与手机，检查选区、焦点、外观和目录', async ({ page }) => {
   const errors: Error[] = []
@@ -58,8 +58,10 @@ test('桌面、平板与手机，检查选区、焦点、外观和目录', async
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(32, 34, 31)')
-  await menu(page, '浅色')
-  await menu(page, '淡化')
+  await page.getByRole('button', { name: '文稿目录' }).click()
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  await page.getByRole('radio', { name: '浅色' }).check()
+  await page.getByRole('radio', { name: '淡化' }).check()
   await page.reload()
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 249, 246)')
   expect(await page.evaluate(() => localStorage.getItem('focusEffect'))).toBe('dim')

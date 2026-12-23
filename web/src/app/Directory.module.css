@@ -19,9 +19,13 @@
   width: var(--sidebar);
   max-width: none;
 }
-@media (min-height: 480px) {
-  .directory[open] { display: flex; flex-direction: column; }
-  .pages { overflow: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 0 4px; }
+.directory[open] { display: flex; flex-direction: column; }
+.pages {
+  min-height: 76px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0 -4px;
+  padding: 0 4px;
 }
 :global(body):has(.directory:modal) { overflow: hidden; }
 .directory a {
@@ -48,6 +52,12 @@
   padding-bottom: 14px;
   margin-bottom: 12px;
   border-bottom: 1px solid var(--line);
+}
+.views.bottom {
+  margin: auto 0 0;
+  padding: 12px 0 env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
 }
 .views button {
   justify-content: flex-start;
@@ -115,28 +125,8 @@
   padding: 8px;
   font-size: 13px;
 }
-.directory [role="menu"] { min-width: 140px; max-width: min(265px, 80vw); }
-.directory [role="menu"]:is([data-side="left"], [data-side="right"]) {
-  width: clamp(128px, var(--radix-dropdown-menu-content-available-width), 260px);
-}
+.directory [role="menu"] { max-width: min(265px, 80vw); }
 @media (any-pointer: coarse) {
   .row button { min-width: 34px; min-height: 38px; }
   .arrow { width: 34px; }
-}
-
-.confirm {
-  width: min(380px, 90vw);
-  padding: 22px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--ink);
-}
-.confirm::backdrop { background: rgb(0 0 0 / 24%); }
-.confirm h2 { font-size: 17px; margin: 0; font-weight: var(--weight); }
-.confirm p { margin: 14px 0 20px; line-height: 1.8; overflow-wrap: anywhere; }
-.confirm > div { display: flex; justify-content: flex-end; gap: 12px; }
-.confirm button:last-child {
-  color: light-dark(#913e32, #ffb4a8);
-  background: color-mix(in srgb, currentColor 9%, var(--paper));
 }

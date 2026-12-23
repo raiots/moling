@@ -39,7 +39,7 @@ test('Moling 和三个视图垂直排列在常驻文稿树上方，桌面与手�
     await expect(viewButton(page, 'AI')).toHaveText(/AI\s*1/)
     if (width === 375) {
       await capture(page, 'mobile-375')
-      await panel.getByRole('button', { name: '关闭目录' }).click()
+      await panel.getByRole('button', { name: '文稿目录' }).click()
       await expect(panel).toBeHidden()
       continue
     }
@@ -59,20 +59,19 @@ test('各视图高亮互斥，返回原稿保留编辑器、选区、阅读位�
   await save(page)
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(500)
   const top = await page.evaluate(() => scrollY)
-  for (const name of views) {
-    await viewButton(page, name).click()
+  for (const name of [...views, '设置']) {
+    const entry = directory(page).getByRole('button', { name, exact: true })
+    await entry.click()
     await expect(path(page)).toHaveText(name)
-    await expect(viewButton(page, name)).toHaveAttribute('aria-current', 'page')
+    await expect(entry).toHaveAttribute('aria-current', 'page')
     await expect(directory(page).locator('[aria-current=page]')).toHaveCount(1)
     await expect(tree(page).locator('[aria-current=true]')).toHaveCount(0)
     await expect(row(page, 'sensor-grid')).toBeVisible()
     const header = page.getByRole('banner')
     await expect(header.getByRole('status')).toHaveCount(0)
     await expect(header.getByRole('button', { name: /^阅读模式/ })).toHaveCount(0)
-    await header.getByRole('button', { name: '更多操作' }).click()
-    await expect(page.getByRole('menu')).toContainText('外观')
-    await expect(page.getByRole('menu')).not.toContainText('导出')
-    await page.keyboard.press('Escape')
+    await expect(header.getByRole('button', { name: '更多操作' })).toHaveCount(0)
+    await expect(header.getByText('⋯')).toHaveCount(0)
     await row(page, 'draft').getByRole('link').click()
     await expect(body(page)).toBeFocused()
     expect(await editor!.evaluate(el => el.isConnected)).toBe(true)

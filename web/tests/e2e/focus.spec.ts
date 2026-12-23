@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test, body, menu, save } from './helpers'
+import { test, body, openPage, save } from './helpers'
 import { capture, modeButton, openSample, switchMode } from './reviewHelpers'
 
 test.beforeEach(async ({ page }) => openSample(page))
@@ -31,10 +31,14 @@ test('两种聚焦支持 Alt、组合键、失焦与淡化，点击原稿恢复�
     await expect(hidden).toHaveCSS('filter', 'blur(3px)')
   }
   await expect(body(page)).toHaveAttribute('contenteditable', 'false')
-  await menu(page, '淡化')
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  await page.getByRole('radio', { name: '淡化' }).check()
+  await openPage(page, 'sample')
   await expect(first).toHaveCSS('opacity', '0.24')
   await expect(first).toHaveCSS('filter', 'none')
-  await menu(page, '虚化')
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  await page.getByRole('radio', { name: '虚化' }).check()
+  await openPage(page, 'sample')
   const third = page.locator('[data-id=p3]')
   await third.click({ position: { x: 2, y: 14 } })
   await expect(modeButton(page)).toHaveText('对照')
