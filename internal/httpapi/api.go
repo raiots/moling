@@ -20,6 +20,7 @@ func New(s *store.Store, dist string) http.Handler {
 		send(w, 200, map[string]string{"status": "ok", "mode": "demo-local"})
 	})
 	mux.HandleFunc("GET /api/docs", a.list)
+	mux.HandleFunc("GET /api/search", a.search)
 	mux.HandleFunc("GET /api/docs/{id}", a.read)
 	mux.HandleFunc("POST /api/docs", a.create)
 	mux.HandleFunc("POST /api/docs/{id}/move", a.action)
