@@ -81,6 +81,13 @@ test('示例回访、人工导出和跨段复制均隔离固定润色，切稿�
   await page.keyboard.press('Control+c')
   const text = await page.evaluate(() => navigator.clipboard.readText())
   expect(text.trim()).toBe(sample.humanMarkdown)
+  const html = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read()
+    return (await item!.getType('text/html')).text()
+  })
+  expect(html).toContain('同一张纸')
+  expect(html).not.toContain('data-ai-widget')
+  for (const group of sample.runs[0]!.groups) expect(html).not.toContain(group.outputs[0]!.text)
   const markdown = await downloadText(page, () => menu(page, '导出人工 Markdown'))
   expect(markdown).toBe('# ' + sample.title + '\n\n' + sample.humanMarkdown)
   await menu(page, '空白稿')

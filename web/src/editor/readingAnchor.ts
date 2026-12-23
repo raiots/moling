@@ -1,0 +1,55 @@
+import type { Editor } from '@tiptap/core'
+
+function blocks(editor: Editor) {
+  const { dom } = editor.view
+  if (dom.closest('article')?.hidden) {
+    const outputs = dom.closest('main')!.querySelectorAll<HTMLElement>('[data-output-id]:not([data-ai-widget])')
+    return Array.from(outputs, node => ({ node, id: node.dataset.sourceId, group: node.dataset.groupId }))
+  }
+  return Array.from(dom.children, element => {
+    const node = element as HTMLElement
+    return { node, id: node.dataset.id ?? node.dataset.sourceId, group: node.dataset.groupId }
+  })
+}
+
+export function rememberPosition(editor: Editor) {
+  const { selection } = editor.state
+  const rows = blocks(editor)
+  const top = document.querySelector('header')!.getBoundingClientRect().bottom
+  const visible = (row: typeof rows[number]) => {
+    const rect = row.node.getBoundingClientRect()
+    return rect.bottom > top && rect.top < innerHeight
+  }
+  const id = selection.$head.depth && selection.$head.node(1).attrs.id
+  const cursor = id && rows.find(row => row.id === id && !row.group)
+  const anchor = cursor && visible(cursor) ? cursor : rows.find(visible)
+  const y = anchor?.node.getBoundingClientRect().top
+  const order = new Map<string, number>()
+  for (const node of editor.view.dom.children) {
+    const id = node.getAttribute('data-id')
+    if (id) order.set(id, order.size)
+  }
+  return () => {
+    if (!selection.eq(editor.state.selection) && selection.$from.doc === editor.state.doc) {
+      editor.view.dispatch(editor.state.tr.setSelection(selection).setMeta('addToHistory', false))
+    }
+    if (!anchor || y === undefined) return
+    const targets = blocks(editor)
+    let target = targets.find(row => row.node === anchor.node || (anchor.group && row.group === anchor.group))
+    if (!target && anchor.id) {
+      const index = order.get(anchor.id)
+      if (index === undefined) return
+      let nearest = Infinity
+      for (const row of targets) {
+        const position = row.id && order.get(row.id)
+        if (typeof position !== 'number') continue
+        const distance = Math.abs(position - index)
+        if (distance >= nearest) continue
+        target = row
+        nearest = distance
+        if (!distance) break
+      }
+    }
+    if (target) window.scrollBy(0, target.node.getBoundingClientRect().top - y)
+  }
+}

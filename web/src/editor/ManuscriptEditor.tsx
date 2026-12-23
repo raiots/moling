@@ -1,14 +1,18 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { EditorContent, useEditor } from '@tiptap/react'
+import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import type { WritingSession } from '../data/session'
 import { extensions, loadEditor, sanitizePaste } from './setup'
+import { unlinkedCount } from './reviewPlugin'
 import { SelectionToolbar } from './SelectionToolbar'
+import { canEdit } from '../domain/review'
+import { AiOnlyView } from '../review/AiOnlyView'
+import type { Reading } from '../review/useReading'
+import review from '../review/Review.module.css'
 import styles from './Editor.module.css'
 
 type Props = { session: WritingSession; state: ReturnType<WritingSession['get']> }
 
-export function ManuscriptEditor({ session, state }: Props) {
-  const title = useRef<HTMLTextAreaElement>(null)
+export function useManuscript(session: WritingSession, state: Props['state']) {
   const [options] = useState(() => ({
     extensions,
     content: state.draft.humanDoc,
@@ -33,6 +37,18 @@ export function ManuscriptEditor({ session, state }: Props) {
     }
   }, [editor, session, state.load])
 
+  return editor
+}
+
+type EditorProps = Props & { editor: Editor; reading: Reading }
+
+export function ManuscriptEditor({ session, state, editor, reading }: EditorProps) {
+  const title = useRef<HTMLTextAreaElement>(null)
+  const { mode, peek, select } = reading
+  const hidden = mode === 'ai-only'
+  const editable = canEdit(mode)
+  const { runs } = state.source
+  const unlinked = useEditorState({ editor, selector: ({ editor }) => unlinkedCount(editor) })
   useLayoutEffect(() => {
     const field = title.current!
     function resize() {
@@ -42,19 +58,25 @@ export function ManuscriptEditor({ session, state }: Props) {
     resize()
     window.addEventListener('resize', resize)
     return () => window.removeEventListener('resize', resize)
-  }, [state.draft.title])
+  }, [state.draft.title, hidden])
 
   return <>
-    <article onCompositionStart={() => session.compose(true)} onCompositionEnd={() => session.compose(false)}>
-      <textarea ref={title} rows={1} className={styles.title} placeholder="无标题随笔" aria-label="标题"
+    <article hidden={hidden} inert={hidden} aria-hidden={hidden || undefined}
+      data-mode={mode} className={review.manuscript} data-peek={peek}
+      onCompositionStart={() => session.compose(true)} onCompositionEnd={reading.endComposition}>
+      <textarea readOnly={!editable} ref={title} rows={1} className={styles.title} placeholder="无标题随笔" aria-label="标题"
         value={state.draft.title} onChange={e => session.change({ title: e.target.value.replace(/[\r\n]+/g, ' ') })}
         onKeyDown={event => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing && !state.composing) {
+          if (editable && event.key === 'Enter' && !event.nativeEvent.isComposing && !state.composing) {
             event.preventDefault()
             editor.commands.focus('start')
           }
         }} />
-      <EditorContent editor={editor} onKeyDownCapture={event => {
+      <EditorContent editor={editor} onClickCapture={event => {
+        if (mode !== 'focus-ai' || (event.target as Element).closest('[data-ai-widget]')) return
+        select('compare', { left: event.clientX, top: event.clientY })
+      }} onKeyDownCapture={event => {
+        if (!editable) return
         const { empty, from } = editor.state.selection
         if (event.key === 'ArrowUp' && empty && from === 1 && !event.shiftKey &&
           !event.nativeEvent.isComposing && !state.composing) {
@@ -64,6 +86,12 @@ export function ManuscriptEditor({ session, state }: Props) {
         }
       }} />
     </article>
-    <SelectionToolbar editor={editor} composing={state.composing} />
+    {editable && <SelectionToolbar editor={editor} composing={state.composing} />}
+    {hidden && <AiOnlyView draft={state.draft} runs={runs} back={() => select('human-only')} />}
+    {mode !== 'human-only' && runs.length > 0 &&
+      <footer className={review.source}>
+        {[...new Set(runs.map(run => run.label))].join(' · ')}
+        {unlinked > 0 && <button onClick={() => select('ai-only')}>{unlinked} 条待重新关联，查看润色</button>}
+      </footer>}
   </>
 }

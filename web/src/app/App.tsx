@@ -1,7 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { loadDocuments, readDocument, type Summary } from '../data/client'
 import { WritingSession } from '../data/session'
-import { ManuscriptEditor } from '../editor/ManuscriptEditor'
+import { useReading } from '../review/useReading'
+import { ManuscriptEditor, useManuscript } from '../editor/ManuscriptEditor'
 import { Navigation } from './Navigation'
 import { download } from './download'
 import styles from './App.module.css'
@@ -31,6 +32,8 @@ export function App() {
 function WritingPage({ session, docs }: { session: WritingSession; docs: Summary[] }) {
   const state = useSyncExternalStore(session.subscribe, session.get)
   const { draft, status, source, error } = state
+  const editor = useManuscript(session, state)
+  const reading = useReading(editor, session, state)
 
   useEffect(() => {
     function beforeUnload(event: BeforeUnloadEvent) {
@@ -51,7 +54,7 @@ function WritingPage({ session, docs }: { session: WritingSession; docs: Summary
   }, [session])
 
   return <>
-    <Navigation docs={docs} session={session} state={state} />
+    <Navigation reading={reading} docs={docs} session={session} state={state} />
     {(status === '版本冲突' || error) && <div role="alert" className={styles.notice}>
       {error}
       {status === '版本冲突' && <>
@@ -62,7 +65,7 @@ function WritingPage({ session, docs }: { session: WritingSession; docs: Summary
       </>}
     </div>}
     <main className={styles.sheet}>
-      <ManuscriptEditor session={session} state={state} />
+      <ManuscriptEditor editor={editor} reading={reading} session={session} state={state} />
     </main>
   </>
 }

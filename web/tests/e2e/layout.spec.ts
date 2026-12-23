@@ -8,7 +8,11 @@ test('桌面、平板与手机，检查选区、焦点、外观和目录', async
   await page.goto('/')
   await expect(body(page)).toBeFocused()
   const capture = (name: string) => page.screenshot({ path: test.info().outputPath(name + '.png') })
-  await capture('blank')
+  for (const width of [375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await capture('blank-' + width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
   await menu(page, '润色示例')
   await expect(title(page)).toHaveValue('机翼载荷反演笔记')
   await expect(body(page)).toBeFocused()

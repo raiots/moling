@@ -1,3 +1,5 @@
+import { ModeMenu } from '../review/ModeMenu'
+import type { Reading } from '../review/useReading'
 import { useEffect, useRef, useState } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import type { WritingSession } from '../data/session'
@@ -5,7 +7,7 @@ import type { Summary } from '../data/client'
 import { download } from './download'
 import styles from './App.module.css'
 
-type Props = { session: WritingSession; docs: Summary[]; state: ReturnType<WritingSession['get']> }
+type Props = { reading: Reading; session: WritingSession; docs: Summary[]; state: ReturnType<WritingSession['get']> }
 
 function label(doc: Summary) {
   return doc.hasPolish ? '机翼载荷反演笔记（润色示例）' : '空白稿'
@@ -13,15 +15,12 @@ function label(doc: Summary) {
 
 const wideScreen = '(min-width: 1380px)'
 
-function ModeButton() {
-  return <button aria-label="阅读模式，只看我" disabled>只看我</button>
-}
-
 function Preference({ name, label, values }: { name: string; label: string; values: Record<string, string> }) {
   const [selected, setSelected] = useState(() => localStorage.getItem(name) ?? Object.keys(values)[0])
   function select(value: string) {
     localStorage.setItem(name, value)
     setSelected(value)
+    if (name === 'focusEffect') document.documentElement.dataset.focusEffect = value
     if (name === 'theme') {
       if (value === 'system') delete document.documentElement.dataset.theme
       else document.documentElement.dataset.theme = value
@@ -38,7 +37,7 @@ function Preference({ name, label, values }: { name: string; label: string; valu
   </>
 }
 
-export function Navigation({ docs, session, state }: Props) {
+export function Navigation({ docs, session, state, reading }: Props) {
   const directory = useRef<HTMLDialogElement>(null)
   const [expanded, setExpanded] = useState(false)
   const { draft, source, status } = state
@@ -79,7 +78,7 @@ export function Navigation({ docs, session, state }: Props) {
     <div role="status">{status === '保存失败'
       ? <button onClick={() => session.save()}>保存失败，重试</button>
       : status}</div>
-    <ModeButton />
+    <ModeMenu reading={reading} />
     <Menu.Root>
       <Menu.Trigger aria-label="更多操作" className={styles.more}>⋯</Menu.Trigger>
       <Menu.Portal>

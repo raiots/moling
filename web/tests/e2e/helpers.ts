@@ -1,15 +1,19 @@
 import { test as base, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { humanFields } from '../../src/domain/document'
+import sample from '../../../fixtures/sample.json' with { type: 'json' }
 import draft from '../../../fixtures/draft.json' with { type: 'json' }
 
 export const test = base.extend({
   page: async ({ request, page }, runTest) => {
-    const doc = await request.get('/api/docs/draft')
-    const result = await request.put('/api/docs/draft/human', {
-      headers: { 'If-Match': doc.headers().etag! }, data: humanFields(draft),
-    })
-    expect(result.ok()).toBe(true)
+    for (const snapshot of [draft, sample]) {
+      const url = '/api/docs/' + snapshot.docId
+      const doc = await request.get(url)
+      const result = await request.put(url + '/human', {
+        headers: { 'If-Match': doc.headers().etag! }, data: humanFields(snapshot),
+      })
+      expect(result.ok()).toBe(true)
+    }
     await runTest(page)
   },
 })

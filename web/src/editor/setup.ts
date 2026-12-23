@@ -4,8 +4,10 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import { EditorState } from '@tiptap/pm/state'
 import DOMPurify from 'dompurify'
 import { isSafeHref } from '../domain/links'
+import { ReviewPlugin } from './reviewPlugin'
 
 export const extensions = [
+  ReviewPlugin,
   StarterKit.configure({
     link: { openOnClick: false, autolink: true, defaultProtocol: 'https', isAllowedUri: isSafeHref },
   }),
