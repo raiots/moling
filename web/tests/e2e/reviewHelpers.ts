@@ -17,4 +17,8 @@ export async function openSample(page: Page) {
   await expect(modeButton(page)).toHaveText('对照')
 }
 
-export const capture = (page: Page, name: string) => page.screenshot({ path: '../bin/03-focus/' + name + '.png' })
+export async function capture(page: Page, name: string) {
+  await page.evaluate(() => document.fonts.ready)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: '../bin/04-verify/' + name + '.png', animations: 'disabled' })
+}

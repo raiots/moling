@@ -15,21 +15,23 @@ type node struct {
 	Text    *string        `json:"text"`
 	Content []node         `json:"content"`
 	Attrs   map[string]any `json:"attrs"`
-	Marks   []struct {
-		Type  string         `json:"type"`
-		Attrs map[string]any `json:"attrs"`
-	} `json:"marks"`
+	Marks   []mark         `json:"marks"`
 }
 
-func (h Human) valid() bool {
+type mark struct {
+	Type  string         `json:"type"`
+	Attrs map[string]any `json:"attrs"`
+}
+
+func (h Human) validatedDoc() *node {
 	var doc node
 	decoder := json.NewDecoder(bytes.NewReader(h.HumanDoc))
 	decoder.DisallowUnknownFields()
 	if h.SchemaVersion != 1 || decoder.Decode(&doc) != nil || doc.Type != "doc" || doc.Content == nil ||
-		doc.Text != nil || len(doc.Marks) > 0 || len(doc.Attrs) > 0 {
-		return false
+		doc.Text != nil || len(doc.Marks) > 0 || len(doc.Attrs) > 0 || !blocks(doc.Content, map[string]bool{}, true) {
+		return nil
 	}
-	return blocks(doc.Content, map[string]bool{}, true)
+	return &doc
 }
 
 func blocks(content []node, ids map[string]bool, top bool) bool {
@@ -161,7 +163,7 @@ func (n node) inline(code bool) bool {
 		}
 		seen[mark.Type] = true
 		switch mark.Type {
-		case "bold", "italic", "strike", "underline", "code":
+		case "bold", "italic", "strike", "underline", "code", "externalPaste":
 			if len(mark.Attrs) != 0 || mark.Type == "code" && len(n.Marks) != 1 {
 				return false
 			}

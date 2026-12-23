@@ -62,7 +62,7 @@ func (s server) request(t *testing.T, method, path, tag, body string, status int
 const (
 	sample  = "/api/docs/sample"
 	human   = sample + "/human"
-	payload = `{"schemaVersion":1,"title":"新题目","humanDoc":{"type":"doc","content":[]},"humanMarkdown":""}`
+	payload = `{"schemaVersion":1,"title":"新题目","humanDoc":{"type":"doc","content":[]},"humanMarkdown":"# 新题目"}`
 	v1      = `"rev-1"`
 	v2      = `"rev-2"`
 )
@@ -108,9 +108,10 @@ func TestInvalidRequests(t *testing.T) {
 	s.request(t, "PUT", human, "", payload, 428)
 	s.request(t, "PUT", human, v1, payload+strings.Repeat(" ", 2<<20), 413)
 	for _, bad := range []string{"", payload + "{}", payload[1:], "null",
+		strings.Replace(payload, "# 新题目", "", 1), strings.Replace(payload, "# 新题目", "篡改", 1),
 		strings.Replace(payload, "1", "2", 1), strings.Replace(payload, `"doc"`, `"p"`, 1),
 		strings.Replace(payload, "[]", "null", 1), strings.Replace(payload, "[]", `[{"type":"text"}]`, 1),
-		strings.Replace(payload, `"新题目"`, "null", 1), strings.Replace(payload, `"humanMarkdown":""`, `"docId":"draft"`, 1),
+		strings.Replace(payload, `"新题目"`, "null", 1), strings.Replace(payload, `"humanMarkdown":"# 新题目"`, `"docId":"draft"`, 1),
 		`{"runs":[],` + payload[1:], `{"docId":"draft",` + payload[1:], `{"revision":"rev-3",` + payload[1:]} {
 		s.request(t, "PUT", human, v1, bad, 400)
 	}

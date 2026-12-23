@@ -8,6 +8,7 @@
   font: var(--weight) var(--title) / 1.5 var(--reading);
   letter-spacing: 0.02em;
   overflow-wrap: anywhere;
+  caret-color: var(--accent);
 }
 .title::placeholder { color: var(--muted); opacity: 1; }
 
@@ -20,15 +21,11 @@
 .body:focus-visible, .title:focus-visible {
   outline: none;
 }
-.title:focus-visible { box-shadow: -10px 0 var(--paper), -12px 0 var(--accent); }
-.body:focus-visible::before {
-  content: "";
-  position: absolute;
-  left: -12px;
-  top: 0.2em;
-  height: 1.45em;
-  width: 2px;
-  background: var(--accent);
+[data-tab-focus] .title:focus { box-shadow: 0 1px var(--accent); }
+[data-tab-focus] .body:focus {
+  outline: 1px solid color-mix(in srgb, var(--accent) 72%, var(--paper));
+  outline-offset: 6px;
+  border-radius: 3px;
 }
 .body :is(p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre) {
   margin: 0 0 var(--paragraph);
@@ -74,3 +71,8 @@
 .toolbar form { display: flex; gap: 6px; }
 .toolbar input { width: min(52vw, 210px); padding: 4px; font-size: 16px; }
 .toolbar button:disabled { color: var(--muted); }
+
+.body span[data-origin="external-paste"] {
+  text-decoration: underline dotted color-mix(in srgb, var(--muted) 55%, transparent);
+  text-underline-offset: 4px;
+}

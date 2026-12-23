@@ -11,7 +11,7 @@ import (
 // 与 web/src/domain/digest.ts 一致。按节点顺序编码紧凑 JSON，排除 ID 与界面属性，保留格式、链接和原始空白。
 func paragraphDigest(content []node) string {
 	tokens := make([]any, 0, len(content))
-	for _, child := range content {
+	for _, child := range withoutOrigins(content) {
 		if child.Type == "hardBreak" {
 			tokens = append(tokens, []string{"hardBreak"})
 			continue

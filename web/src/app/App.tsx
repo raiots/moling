@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { loadDocuments, readDocument, type Summary } from '../data/client'
 import { WritingSession } from '../data/session'
 import { useReading } from '../review/useReading'
+import { HoldCompare } from '../review/ModeMenu'
 import { ManuscriptEditor, useManuscript } from '../editor/ManuscriptEditor'
 import { Navigation } from './Navigation'
 import { download } from './download'
@@ -55,6 +56,7 @@ function WritingPage({ session, docs }: { session: WritingSession; docs: Summary
 
   return <>
     <Navigation reading={reading} docs={docs} session={session} state={state} />
+    {reading.focused && <HoldCompare reading={reading} />}
     {(status === '版本冲突' || error) && <div role="alert" className={styles.notice}>
       {error}
       {status === '版本冲突' && <>

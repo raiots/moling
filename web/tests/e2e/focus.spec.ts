@@ -53,7 +53,7 @@ test('三种宽度下的对照与聚焦，按住、移出和取消，减少动�
     }
     await switchMode(page, '对照')
     await expect(page.getByText(/非实时模型输出/)).toBeVisible()
-    await capture(page, 'compare-' + width)
+    await capture(page, width === 768 ? 'dark-compare-768' : 'compare-' + width)
     await switchMode(page, '聚焦我')
     await capture(page, 'focus-' + width)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
@@ -73,6 +73,7 @@ test('三种宽度下的对照与聚焦，按住、移出和取消，减少动�
   }
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(page.locator('[data-group-id=g1]')).toHaveCSS('opacity', '0.24')
+  await expect(page.locator('[data-group-id=g1]')).toHaveCSS('transition-duration', /^0s(, 0s)?$/)
 })
 
 test('长文跨视图保留可见光标段落及相对页顶的偏移', async ({ page }) => {
@@ -114,7 +115,7 @@ test.describe('触屏按住对照', () => {
       await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
       await expect(ai).toHaveCSS('filter', 'none')
       if (move) {
-        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 150 }] })
+        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 150 }] })
         await expect(ai).toHaveCSS('filter', 'blur(3px)')
       }
       await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })

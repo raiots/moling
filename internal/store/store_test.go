@@ -37,7 +37,7 @@ func newStore(t *testing.T) *Store {
 	return s
 }
 
-const update = `{"schemaVersion":1,"title":"稿件","humanDoc":{"type":"doc","content":[{"type":"paragraph","attrs":{"id":"p5"},"content":[{"type":"text","text":"正文","marks":[{"type":"bold"}]}]}]},"humanMarkdown":"**正文**"}`
+const update = `{"schemaVersion":1,"title":"稿件","humanDoc":{"type":"doc","content":[{"type":"paragraph","attrs":{"id":"p5"},"content":[{"type":"text","text":"正文","marks":[{"type":"bold"}]}]}]},"humanMarkdown":"# 稿件\n\n**正文**"}`
 
 func TestAtomicSaveAndRestart(t *testing.T) {
 	s := newStore(t)
@@ -111,7 +111,8 @@ func TestPreserveCorruption(t *testing.T) {
 	original := string(mustRead(t, filepath.Join(s.fixtures, "sample.json")))
 	cases := []string{"{", "null", "{}", original + "{}", strings.Replace(original, "p3", "p1", 1),
 		strings.Replace(original, "sha256:", "broken:", 1), strings.Replace(original, `"doc"`, `"text"`, 1),
-		strings.Replace(original, `"title"`, `"unknown"`, 1), strings.Replace(original, `"sample"`, `"draft"`, 1)}
+		strings.Replace(original, `"title"`, `"unknown"`, 1), strings.Replace(original, `"sample"`, `"draft"`, 1),
+		strings.Replace(original, `# 机翼载荷反演笔记\n\n`, "", 1)}
 	for i, data := range cases {
 		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 			t.Fatal(err)
@@ -155,6 +156,19 @@ func TestPathIsolation(t *testing.T) {
 
 func TestFormattedDigest(t *testing.T) {
 	const content = `[{"type":"text","text":"<机翼>&\u2028","marks":[{"type":"link","attrs":{"href":"/a?b=1&c=2"}},{"type":"bold"}]},{"type":"hardBreak"}]`
+	var nodes []node
+	if err := json.Unmarshal([]byte(content), &nodes); err != nil {
+		t.Fatal(err)
+	}
+	if got := paragraphDigest(nodes); got != "sha256:6f67b45bcf4b9f6bb148ac24926cf860aa28af48e7ad0d5aa69e69392a73cdb3" {
+		t.Fatal(got)
+	}
+}
+
+func TestOriginDigest(t *testing.T) {
+	const content = `[{"type":"text","text":"<机","marks":[{"type":"link","attrs":{"href":"/a?b=1&c=2"}},{"type":"bold"}]},
+{"type":"text","text":"翼>&\u2028","marks":[{"type":"externalPaste"},{"type":"link","attrs":{"href":"/a?b=1&c=2"}},{"type":"bold"}]},
+{"type":"hardBreak"}]`
 	var nodes []node
 	if err := json.Unmarshal([]byte(content), &nodes); err != nil {
 		t.Fatal(err)

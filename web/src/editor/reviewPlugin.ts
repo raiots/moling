@@ -10,18 +10,21 @@ type Settings = { mode: Mode; runs: Run[]; peek: boolean }
 type State = Settings & { decorations: DecorationSet; unlinked: number }
 const key = new PluginKey<State>('polish')
 
+function hidePolish(block: HTMLElement, hidden: boolean) {
+  block.inert = hidden
+  if (hidden) block.setAttribute('aria-hidden', 'true')
+  else block.removeAttribute('aria-hidden')
+}
+
 function widget(at: number, output: PolishOutput, hidden: boolean) {
   return Decoration.widget(at, () => {
     const block = polishBlock(output)
     block.dataset.aiWidget = 'true'
     block.contentEditable = 'false'
-    if (hidden) {
-      block.setAttribute('aria-hidden', 'true')
-      block.inert = true
-    }
+    hidePolish(block, hidden)
     return block
   }, {
-    key: JSON.stringify([output, hidden]),
+    key: JSON.stringify(output),
     side: 1,
     stopEvent: () => true,
     ignoreSelection: true,
@@ -74,6 +77,9 @@ export const ReviewPlugin = Extension.create({
 
 export function updateReview(editor: Editor, settings: Settings) {
   editor.view.dispatch(editor.state.tr.setMeta(key, settings).setMeta('addToHistory', false))
+  // 透视时复用装饰节点，保留过渡动画与旧版展开状态。
+  const hidden = settings.mode === 'focus-human' && !settings.peek
+  editor.view.dom.querySelectorAll<HTMLElement>('[data-ai-widget]').forEach(block => hidePolish(block, hidden))
 }
 
 export function unlinkedCount(editor: Editor) {

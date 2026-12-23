@@ -1,10 +1,12 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 
 	"moling/internal/httpapi"
@@ -18,14 +20,24 @@ func env(key, fallback string) string {
 	return fallback
 }
 
+func validateListenAddr(addr string) error {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("KB_ADDR 监听地址无效: %w", err)
+	}
+	if host != "localhost" && !net.ParseIP(host).IsLoopback() {
+		return fmt.Errorf("KB_ADDR %q 被拒绝，演示服务仅允许 localhost 或回环 IP", addr)
+	}
+	if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+		return fmt.Errorf("KB_ADDR %q 的端口无效", addr)
+	}
+	return nil
+}
+
 func main() {
 	addr := env("KB_ADDR", "127.0.0.1:8080")
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
+	if err := validateListenAddr(addr); err != nil {
 		log.Fatal(err)
-	}
-	if !net.ParseIP(host).IsLoopback() && host != "localhost" {
-		log.Print("警告：演示服务未鉴权，绑定非回环地址可能暴露文稿，请勿公开部署")
 	}
 	s, err := store.New(env("KB_DATA_DIR", ".kb-data"), env("KB_FIXTURES_DIR", "fixtures"))
 	if err != nil {

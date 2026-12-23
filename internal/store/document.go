@@ -78,7 +78,10 @@ func decode(data []byte, dst any) bool {
 
 func parseHuman(data []byte) (Human, error) {
 	var h Human
-	if !decode(data, &h) || !h.valid() {
+	if !decode(data, &h) {
+		return Human{}, ErrInvalid
+	}
+	if doc := h.validatedDoc(); doc == nil || h.HumanMarkdown != humanMarkdown(h.Title, *doc) {
 		return Human{}, ErrInvalid
 	}
 	return h, nil
@@ -98,7 +101,10 @@ func (d Document) version() int64 {
 
 func parseDocument(id string, data []byte) (Document, error) {
 	var d Document
-	if !decode(data, &d) || !d.Human.valid() || d.DocID != id || d.version() == 0 || d.UpdatedAt.IsZero() || d.Runs == nil {
+	if !decode(data, &d) || d.DocID != id || d.version() == 0 || d.UpdatedAt.IsZero() || d.Runs == nil {
+		return Document{}, ErrCorrupt
+	}
+	if doc := d.Human.validatedDoc(); doc == nil || d.HumanMarkdown != humanMarkdown(d.Title, *doc) {
 		return Document{}, ErrCorrupt
 	}
 	if id == "draft" && len(d.Runs) != 0 || id == "sample" && len(d.Runs) != 1 {

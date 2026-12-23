@@ -1,3 +1,4 @@
+import { sameMark, withoutOrigins } from './origin'
 import type { JSONContent } from '@tiptap/core'
 import { isSafeHref } from './links'
 
@@ -47,7 +48,7 @@ function inline(nodes: JSONContent[], depth: number): string {
     else if (mark.type === 'code') result += wrap(mark, node.text ?? '')
     else {
       const start = i - 1
-      while (i < nodes.length && JSON.stringify(nodes[i]!.marks?.[depth]) === JSON.stringify(mark)) i++
+      while (i < nodes.length && sameMark(mark, nodes[i]!.marks?.[depth])) i++
       const text = inline(nodes.slice(start, i), depth + 1)
       result += text.replace(/^(\s*)([\s\S]*?)(\s*)$/, (_, before, body, after) =>
         body ? before + wrap(mark, body) + after : text)
@@ -58,8 +59,8 @@ function inline(nodes: JSONContent[], depth: number): string {
 
 function block({ type, attrs, content = [] }: JSONContent): string {
   switch (type) {
-    case 'heading': return '#'.repeat(attrs?.level ?? 1) + ' ' + inline(content, 0)
-    case 'paragraph': return inline(content, 0)
+    case 'heading': return '#'.repeat(attrs?.level ?? 1) + ' ' + inline(withoutOrigins(content), 0)
+    case 'paragraph': return inline(withoutOrigins(content), 0)
     case 'horizontalRule': return '---'
     case 'codeBlock': {
       const code = content.map(n => n.text).join('')

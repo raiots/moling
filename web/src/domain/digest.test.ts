@@ -12,7 +12,7 @@ test('样例能由 StarterKit 与 UniqueID 恢复，重复原文独立关联', a
   const paragraphs = sample.humanDoc.content
   expect(doc.childCount).toBe(3)
   expect(paragraphs.map((_, i) => doc.child(i).attrs.id)).toEqual(['p1', 'p2', 'p3'])
-  expect(doc.textBetween(0, doc.content.size, '\n\n')).toBe(sample.humanMarkdown)
+  expect('# ' + sample.title + '\n\n' + doc.textBetween(0, doc.content.size, '\n\n')).toBe(sample.humanMarkdown)
   const groups = sample.runs[0]!.groups
   expect(groups.map(g => g.sources[0]!.id)).toEqual(['p1', 'p3'])
   expect(doc.child(0).textContent).toBe(doc.child(2).textContent)
@@ -60,4 +60,16 @@ test('同步摘要与 Web Crypto 的 UTF-8 结果一致', async () => {
     ] }
     expect(paragraphDigestSync(paragraph)).toBe(await paragraphDigest(paragraph))
   }
+})
+
+test('来源变化拆分文本时保留与 Go 一致的格式摘要', async () => {
+  const marks = [{ type: 'link', attrs: { href: '/a?b=1&c=2' } }, { type: 'bold' }]
+  const paragraph = { type: 'paragraph', content: [
+    { type: 'text', text: '<机', marks },
+    { type: 'text', text: '翼>&\u2028', marks: [{ type: 'externalPaste' }, ...marks] },
+    { type: 'hardBreak' },
+  ] }
+  const digest = 'sha256:6f67b45bcf4b9f6bb148ac24926cf860aa28af48e7ad0d5aa69e69392a73cdb3'
+  expect(await paragraphDigest(paragraph)).toBe(digest)
+  expect(paragraphDigestSync(paragraph)).toBe(digest)
 })

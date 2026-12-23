@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/core'
-import { DOMParser } from '@tiptap/pm/model'
 import { closeHistory, redoDepth, undoDepth } from '@tiptap/pm/history'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import sample from '../../../fixtures/sample.json'
@@ -8,7 +7,7 @@ import { modes, type Mode } from '../domain/review'
 import type { Run } from '../domain/document'
 import { paragraphDigestSync } from '../domain/digest'
 import { updateReview } from './reviewPlugin'
-import { extensions, sanitizePaste } from './setup'
+import { extensions } from './setup'
 
 let editor: Editor
 function switchMode(mode: Mode) {
@@ -25,7 +24,7 @@ function pairs() {
 const original = [['p1', 'a1', false], ['p3', 'a2', false]]
 
 beforeEach(() => {
-  editor = new Editor({ extensions, content: sample.humanDoc, editorProps: { transformPastedHTML: sanitizePaste } })
+  editor = new Editor({ extensions, content: sample.humanDoc })
   switchMode('compare')
   expect(pairs()).toEqual(original)
 })
@@ -75,12 +74,8 @@ test('重复段落粘贴生成新 ID，过滤脚本、事件与危险协议', ()
   const html = '<p data-id="p1" onclick="x()"><script>bad()</script><b>重复</b></p>' +
     '<p data-id="p1"><a href="jav&#x61;script:x()">重复</a><img src="x" onerror="x()"></p>' +
     '<p><a href="https://example.org/">正常</a></p>'
-  expect(sanitizePaste(html)).not.toMatch(/script|onclick|onerror|bad|data-id/i)
   editor.commands.setTextSelection(3)
-  const container = document.createElement('div')
-  container.innerHTML = sanitizePaste(html)
-  const slice = DOMParser.fromSchema(editor.schema).parseSlice(container)
-  editor.view.dispatch(editor.state.tr.replaceSelection(slice).setMeta('paste', true))
+  editor.view.pasteHTML(html, new Event('paste') as ClipboardEvent)
   expect(ids()).toHaveLength(5)
   expect(pairs()).toEqual([['p1', 'a1', true], original[1]])
   expect(editor.getHTML()).toContain('https://example.org/')

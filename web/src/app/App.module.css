@@ -1,7 +1,7 @@
 .sheet {
   max-width: var(--measure);
   width: calc(100% - 2 * var(--margin));
-  margin: clamp(42px, 10vh, 104px) auto 25vh;
+  margin: clamp(42px, 10vh, 104px) auto max(25vh, 80px + env(safe-area-inset-bottom));
   overflow-wrap: anywhere;
 }
 
@@ -19,6 +19,13 @@
   gap: 12px;
   padding: 14px 26px;
   align-items: center;
+}
+
+.header[data-scrolled="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .header [role="status"] {

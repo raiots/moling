@@ -40,6 +40,12 @@ function Preference({ name, label, values }: { name: string; label: string; valu
 export function Navigation({ docs, session, state, reading }: Props) {
   const directory = useRef<HTMLDialogElement>(null)
   const [expanded, setExpanded] = useState(false)
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 8)
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 8)
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
   const { draft, source, status } = state
   function toggle() {
     const panel = directory.current!
@@ -68,7 +74,7 @@ export function Navigation({ docs, session, state, reading }: Props) {
     }
   }, [])
 
-  return <header className={styles.header}>
+  return <header className={styles.header} data-scrolled={scrolled}>
     <button aria-label="文稿目录" aria-expanded={expanded} onClick={toggle} title="文稿目录 (Ctrl / ⌘ + \)">
       <svg viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" fill="none" strokeWidth="1.6">
         <rect x="2.8" y="4" width="18.4" height="16" rx="2.2" /><path d="M9 4v16" />

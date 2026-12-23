@@ -23,7 +23,7 @@ test('重复原文只按 ID 关联，第三段修改独立失效并保留旧稿'
   expect(outputs.map(o => [o.id, o.status])).toEqual([['a1', 'fresh'], ['a2', 'stale']])
   expect(outputs[1]!.snapshotText).toBe(doc.content[2]!.content[0]!.text)
   const markdown = humanFields({ ...sample, humanDoc: updated }).humanMarkdown
-  expect(markdown).toBe('# ' + sample.title + '\n\n' + sample.humanMarkdown + '修改')
+  expect(markdown).toBe(sample.humanMarkdown + '修改')
   for (const output of outputs) expect(markdown).not.toContain(output.text)
 })
 

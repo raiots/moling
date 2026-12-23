@@ -7,7 +7,7 @@ import { humanMarkdown } from './markdown'
 test('保存与导出只从当前人工字段派生', () => {
   const fields = humanFields(sample)
   expect(Object.keys(fields)).toEqual(['schemaVersion', 'title', 'humanDoc', 'humanMarkdown'])
-  expect(fields.humanMarkdown).toBe('# ' + sample.title + '\n\n' + sample.humanMarkdown)
+  expect(fields.humanMarkdown).toBe(sample.humanMarkdown)
   const normalized = editableDoc({ type: 'doc', content: [] }, 'first')
   expect(normalized.content?.[0]?.attrs?.id).toBe('first')
   expect(editableDoc(normalized, 'next')).toBe(normalized)
