@@ -98,5 +98,22 @@ END {
 }
 ' AGENTS.md "${sources[@]}" >&2 || failed=1
 
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  commit_range="HEAD"
+  if git cat-file -e 9d311d3^{commit} 2>/dev/null; then
+    commit_range="9d311d3..HEAD"
+  fi
+  while IFS= read -r entry; do
+    [[ -z $entry ]] && continue
+    sha=${entry%% *}
+    subject=${entry#* }
+    [[ $subject == "Initial commit" ]] && continue
+    if [[ ! $subject =~ ^(feat|fix|refactor|docs|chore|ci|test|style|perf)(\([a-z0-9-]+\))?!?:[[:space:]][A-Za-z0-9][[:print:]]*$ ]]; then
+      printf 'git:%s: commit message must use English Conventional Commits, got: %s\n' "$sha" "$subject" >&2
+      failed=1
+    fi
+  done < <(git log --no-merges --format='%h %s' "$commit_range")
+fi
+
 if (( failed )); then exit 1; fi
-printf '架构、样式、监听地址及兼容性基线检查通过。\n'
+printf '架构、样式、监听地址、提交规范及兼容性基线检查通过。\n'

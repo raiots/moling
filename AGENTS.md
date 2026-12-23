@@ -9,6 +9,7 @@
 - `cmd/kb` 组装配置，`internal/httpapi` 管理路由、缓存、请求限制和 ETag，`internal/store` 校验并原子替换快照。仅缺失文件可从 `fixtures` 复制到 `.kb-data`。保留损坏文件，版本冲突返回 412。
 - `web/src` 下 app 管页面，editor 管 Tiptap 事务与选区，review 管只读润色，domain 放无 React、无 DOM 的纯逻辑，data 管 HTTP，styles 定义全局令牌，组件用 CSS Modules。按需建目录。
 - 文件长度实行分层上限与静态检查：`AGENTS.md` ≤ 200 行；生产源码（`.go` / `.ts` / `.tsx` / `.css`）建议 300 行内按职责自然内聚，硬上限 500 行（由 ESLint 与 `make test` 检查）；测试文件不设 200 行硬限，按功能模块组织，超过 800 行给提醒。测试禁 Mock，采用纯函数或真实文件、服务及浏览器集成测试。前端端到端测试在 `web/tests/e2e`。
+- Git 提交信息统一采用英文 Conventional Commits（`feat|fix|refactor|docs|chore|ci|test|style|perf(scope): <imperative English summary>`），禁止中文提交标题与阶段数字前缀，由 `scripts/check-guardrails.sh` 自动检查。
 
 ## 不变量
 
