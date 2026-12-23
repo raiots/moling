@@ -27,6 +27,26 @@ make run
 
 右上角的三档开关按文稿记住「只看我」「对照」「只看 AI」。点击图标或横向拖动即可切换。用 Tab 聚焦开关后，左右方向键循环选择，Home 和 End 跳到首尾两档。修改示例第三段后，可在「基于旧稿」旁查看旧版。所有模式下，人工 Markdown 只取当前原稿。
 
+## Docker Compose 部署与自动发布
+
+在仓库根目录运行 `cp .env.example .env`，将 `.env` 权限设为 `600`。填写高强度随机密码 `KB_ADMIN_PASSWORD`，或按示例中的命令生成 `KB_ADMIN_PASSWORD_HASH`，两项只填一项。容器内监听所有接口，缺少凭据时服务会拒绝启动。
+
+```sh
+docker compose up -d
+docker compose ps
+```
+
+在 [本机页面](http://127.0.0.1:8080) 登录。默认只向宿主机回环地址开放端口，数据保存在挂载到 `/data` 的命名卷。更新前备份数据，保留该卷。需要从源码构建时使用 `docker compose up -d --build`。
+
+`MOLING_IMAGE` 默认跟随 `ghcr.io/raiots/moling:latest`，也可固定为 `ghcr.io/raiots/moling:vX.Y.Z`。自动更新任选一种方式。
+
+- 运行 `docker compose --profile autoupdate up -d`，Watchtower 默认每 300 秒检查带更新标签的容器。该服务可通过 Docker 套接字管理宿主机上的容器，仅在信任该镜像时启用。
+- 用 cron 或 systemd 定时器执行仓库内 `scripts/update-compose.sh` 的绝对路径。脚本拉取镜像成功后再更新服务，支持 `--compose-file 路径` 或 `COMPOSE_FILE` 指定配置。脚本默认等待容器通过健康检查，超时或检查失败时返回非零退出码。可在调用脚本时设置环境变量 `MOLING_WAIT_TIMEOUT`，默认值为 60 秒。
+
+维护者将 `X.Y.Z` 换成实际版本号，执行 `git tag vX.Y.Z && git push origin vX.Y.Z` 触发发布，也可在 Actions 中选用已有标签。验证通过后，从 [GitHub Releases](https://github.com/raiots/moling/releases) 下载对应系统和架构的 `moling` 客户端或 `kb` 服务端压缩包，用 `SHA256SUMS.txt` 核对文件。解包后运行 `moling --version` 或 `kb -version` 查看版本。
+
+仅最高稳定版本更新镜像的 `latest` 标签和 GitHub Release 的 Latest 标记。各 `X.Y` 系列仅由该系列最高稳定补丁版本更新。预发布标签如 `v1.2.3-rc.1` 只更新对应的完整镜像标签。
+
 ## 命令行客户端
 
 `make cli` 单独构建 `bin/moling`。启动服务后，在浏览器「设置 → 访问令牌与 CLI 接入」创建 Agent 令牌。执行登录命令，在隐藏输入提示下粘贴令牌。

@@ -15,6 +15,8 @@ import (
 	"moling/internal/client"
 )
 
+var buildVersion = "dev"
+
 type arguments struct {
 	name, arg    string
 	depth, limit int
@@ -73,6 +75,9 @@ func parse(args []string) (arguments, error) {
 		}
 		if s == "-h" {
 			s = "--help"
+		}
+		if s == versionAlias && len(words) == 0 {
+			s = "version"
 		}
 		if !strings.HasPrefix(s, "--") {
 			words = append(words, s)
@@ -200,6 +205,11 @@ func (a arguments) run() (any, error) {
 		return help(a.name)
 	}
 	switch a.name {
+	case "version":
+		if a.has("json") {
+			return object{"version": buildVersion}, nil
+		}
+		return "moling " + buildVersion, nil
 	case "guide", "schema":
 		return discovery(a.name, a.has("json")), nil
 	case "auth login", "auth status", "auth logout":

@@ -25,6 +25,47 @@ func buildCLI(t *testing.T) string {
 	return binary
 }
 
+func TestVersion(t *testing.T) {
+	binary := buildCLI(t)
+	t.Setenv("MOLING_CONFIG", t.TempDir())
+	for _, name := range []string{"version", "--version"} {
+		for _, args := range [][]string{{name}, {name, "--json"}, {"--json", name}} {
+			want := "moling dev\n"
+			if len(args) == 2 {
+				want = "{\"version\":\"dev\"}\n"
+			}
+			out, err := exec.CommandContext(t.Context(), binary, args...).CombinedOutput()
+			if err != nil || string(out) != want {
+				t.Fatalf("%v: %v, %q", args, err, out)
+			}
+		}
+		for _, extra := range []string{"extra", "--unknown=value", "--unknown", "--version"} {
+			cmd := exec.CommandContext(t.Context(), binary, name, extra)
+			if out, err := cmd.Output(); err == nil || cmd.ProcessState.ExitCode() != 2 || len(out) != 0 {
+				t.Fatalf("%s %s: expected usage error, got %v, %q", name, extra, err, out)
+			}
+		}
+	}
+	out, err := exec.CommandContext(t.Context(), binary, "--help").CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte("moling --version")) || !bytes.Contains(out, []byte("moling version")) {
+		t.Fatalf("missing version usage: %v, %s", err, out)
+	}
+	out, err = exec.CommandContext(t.Context(), binary, "schema").CombinedOutput()
+	var spec struct {
+		CommandAliases map[string]string
+		Commands       []commandSpec
+	}
+	if err != nil || json.Unmarshal(out, &spec) != nil || spec.CommandAliases["--version"] != "version" {
+		t.Fatalf("missing version alias: %v, %s", err, out)
+	}
+	for _, c := range spec.Commands {
+		if c.Name == "version" && c.Scope == local && len(c.Arguments) == 0 && len(c.Flags) == 0 {
+			return
+		}
+	}
+	t.Fatal("missing local version command")
+}
+
 func TestCLI(t *testing.T) {
 	binary := buildCLI(t)
 	dir := t.TempDir()

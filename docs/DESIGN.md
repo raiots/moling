@@ -321,3 +321,11 @@ create_doc 可带 tags、citations 与正文。create_doc 和 move 的目标可�
 ### 跨端验证
 
 Go 集成测试在临时目录启动真实存储和 HTTP 服务，执行编译后的客户端，核对文件权限、令牌隔离、错误输出、版本冲突和审批流程。运行 `make e2e PLAYWRIGHT_ARGS=tests/e2e/cli.spec.ts` 可单独复测第三阶段。Chromium 在设置页签发写入令牌，通过标准输入交给 `bin/moling`，连接独立的 `bin/kb`。浏览器保留未保存输入并通过 SSE 显示建议，保存和导出后检查人工稿隔离，再核对随记时间流、审稿箱计数、整批批准和回滚、人工来源及越权拒绝。对照截图保存在 `bin/04-verify/cli-live.png`。
+
+## 16 容器与版本发布
+
+镜像分别构建静态页面和 Go 服务，运行阶段用 distroless 的非特权用户（UID 65532）读取页面与演示样例，写入独立的 `/data` 卷。`kb -healthcheck` 读取 `KB_ADDR` 的端口，在三秒内通过容器回环地址核对 `/healthz` 的 HTTP 状态和 JSON。Compose 默认只向宿主机回环地址映射端口，容器内仍要求管理员登录。更新可选 Watchtower 或宿主机定时脚本。
+
+发布工作流串行执行。检出指定标签并通过 `make release-check` 后，从同一提交生成跨平台压缩包、SHA-256 校验清单和 Linux amd64、arm64 镜像。推送前在 amd64 容器等待健康检查通过，再验证登录和文稿读取。稳定版本发布 `vX.Y.Z` 与 `X.Y.Z`。按 Git 中已有的稳定标签比较版本号，仅系列内最高补丁版本更新 `X.Y`，全局最高稳定版本更新 `latest` 和 GitHub Release 的 Latest 标记。预发布仅保留完整镜像标签。
+
+`make release-artifacts VERSION=vX.Y.Z` 可在本地生成压缩包，默认输出到 `bin/release`，依赖 GNU tar、GNU touch、gzip、zip 和 sha256sum。归档时间默认取最近一次提交时间，也可通过 `SOURCE_DATE_EPOCH` 指定 Unix 时间戳。构建版本由 `kb -version` 与 `moling version`（别名 `--version`）显示，未注入时为 `dev`。客户端支持 `--json`，服务端 `/api/auth/whoami` 的 `version` 仍为协议版本 `1`。

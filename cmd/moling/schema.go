@@ -27,6 +27,7 @@ func schema(codes map[int]string) object {
 	}
 	return object{
 		"commands": specs, "exitCodes": codes,
+		"commandAliases":  object{versionAlias: "version"},
 		"globalFlags":     object{"--profile": "name", "--server": "http(s) URL", "--json": "boolean", "--help": "boolean, alias -h"},
 		"environment":     []string{"MOLING_PROFILE", "MOLING_SERVER", "MOLING_TOKEN", "MOLING_CONFIG", "XDG_CONFIG_HOME"},
 		"booleanFlags":    booleanFlags,

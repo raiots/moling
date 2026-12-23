@@ -1,0 +1,36 @@
+services:
+  moling:
+    image: ${MOLING_IMAGE:-ghcr.io/raiots/moling:latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: "${MOLING_VERSION:-dev}"
+    restart: unless-stopped
+    ports:
+      - "${MOLING_BIND:-127.0.0.1:8080}:8080"
+    environment:
+      KB_ADDR: "0.0.0.0:8080"
+      KB_DATA_DIR: /data
+      KB_ADMIN_PASSWORD: "${KB_ADMIN_PASSWORD:-}"
+      KB_ADMIN_PASSWORD_HASH: "${KB_ADMIN_PASSWORD_HASH:-}"
+    volumes:
+      - "${MOLING_DATA_VOLUME:-moling-data}:/data"
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    healthcheck:
+      test: ["CMD", "/app/kb", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+  watchtower:
+    image: ${WATCHTOWER_IMAGE:-nickfedor/watchtower:latest}
+    profiles: ["autoupdate"]
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: ["--label-enable", "--cleanup", "--interval", "${MOLING_UPDATE_INTERVAL:-300}"]
+
+volumes:
+  moling-data: {}

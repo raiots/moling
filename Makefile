@@ -1,5 +1,7 @@
 SHELL := /bin/bash
-.PHONY: setup dev test e2e build run reset-demo server cli check-lines ci release-check
+VERSION ?= dev
+RELEASE_DIR ?= bin/release
+.PHONY: setup dev test e2e build run reset-demo server cli check-lines ci release-check release-artifacts
 
 setup:
 	go mod download
@@ -31,6 +33,9 @@ ci:
 	$(MAKE) test GO_TEST_FLAGS="-race -count=1"
 	$(MAKE) e2e
 	@echo "CI passed. Guardrails, Go race and compatibility tests, frontend checks, production build, and browser tests completed."
+
+release-artifacts:
+	scripts/build-release.sh "$(VERSION)" "$(RELEASE_DIR)"
 
 release-check: ci
 	@echo "Retesting the release workflow with the same production build and a fresh data directory."

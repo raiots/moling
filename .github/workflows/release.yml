@@ -1,0 +1,239 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vX.Y.Z or vX.Y.Z-rc.N)
+        required: true
+        type: string
+
+concurrency:
+  group: release-publish
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+      is_latest: ${{ steps.aliases.outputs.is_latest }}
+      is_latest_minor: ${{ steps.aliases.outputs.is_latest_minor }}
+    steps:
+      - name: Validate release tag
+        run: |
+          export LC_ALL=C
+          number='(0|[1-9][0-9]*)'
+          identifier='(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
+          semver="^v$number\.$number\.$number(-$identifier(\.$identifier)*)?$"
+          if [[ ${#TAG} -gt 128 || ! $TAG =~ $semver ]]; then
+            echo "Expected a release tag such as v1.2.3 or v1.2.3-rc.1 without +build metadata (OCI image tags disallow '+')." >&2
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Record release commit
+        id: source
+        run: |
+          commit=$(git rev-parse HEAD)
+          if [[ $GITHUB_EVENT_NAME == push && $commit != "$GITHUB_SHA" ]]; then
+            echo "The tag no longer points to the triggering commit." >&2
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - name: Select stable release aliases
+        id: aliases
+        shell: python
+        run: |
+          import os
+          import re
+          import subprocess
+
+          stable = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+          tag = stable.fullmatch(os.environ["TAG"])
+          latest = latest_minor = tag is not None
+          if tag:
+              version = tuple(map(int, tag.groups()))
+              tags = subprocess.check_output(["git", "tag", "--list", "v*"])
+              for name in tags.splitlines():
+                  match = stable.fullmatch(os.fsdecode(name))
+                  if not match:
+                      continue
+                  other = tuple(map(int, match.groups()))
+                  if other > version:
+                      latest = False
+                      if other[:2] == version[:2]:
+                          latest_minor = False
+                          break
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"is_latest={str(latest).lower()}", file=output)
+              print(f"is_latest_minor={str(latest_minor).lower()}", file=output)
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install pinned pnpm and frontend dependencies
+        working-directory: web
+        run: |
+          npm install --global "$(node -p "require('./package.json').packageManager")"
+          pnpm install --frozen-lockfile
+      - name: Install Chromium and Chinese fonts
+        working-directory: web
+        run: |
+          pnpm exec playwright install --with-deps chromium --only-shell
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Run CI and release checks
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_ARGS: --reporter=line,html --trace=retain-on-failure
+        run: make release-check
+
+  release-binaries:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install pinned pnpm and frontend dependencies
+        working-directory: web
+        run: |
+          npm install --global "$(node -p "require('./package.json').packageManager")"
+          pnpm install --frozen-lockfile
+      - name: Build and test release archives
+        run: |
+          scripts/build-release.sh "$TAG" bin/release
+          cd bin/release
+          sha256sum -c SHA256SUMS.txt
+          tar -xzf "moling_${TAG}_linux_amd64.tar.gz" moling
+          tar -xzf "kb_${TAG}_linux_amd64.tar.gz" kb
+          test "$(./moling --version)" = "moling $TAG"
+          test "$(./kb -version)" = "kb $TAG"
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ needs.verify.outputs.commit }}
+          generate_release_notes: true
+          prerelease: ${{ contains(env.TAG, '-') }}
+          make_latest: ${{ needs.verify.outputs.is_latest }}
+          fail_on_unmatched_files: true
+          files: |
+            bin/release/*.tar.gz
+            bin/release/*.zip
+            bin/release/SHA256SUMS.txt
+
+  release-image:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Load local smoke test image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: moling:smoke
+          build-args: VERSION=${{ env.TAG }}
+      - name: Check container health and authentication
+        shell: bash
+        run: |
+          KB_ADMIN_PASSWORD=$(openssl rand -hex 32)
+          export KB_ADMIN_PASSWORD
+          container=$(docker run -d -e KB_ADMIN_PASSWORD -p 127.0.0.1::8080 moling:smoke)
+          trap 'docker rm -fv "$container"' EXIT
+          deadline=$((SECONDS + 30))
+          while true; do
+            if [[ $(docker inspect -f '{{.State.Running}}' "$container") != true ]]; then
+              echo "Container exited before becoming healthy." >&2
+              docker logs "$container"
+              exit 1
+            fi
+            if (( SECONDS >= deadline )); then
+              echo "Container did not become healthy within 30 seconds." >&2
+              docker logs "$container"
+              exit 1
+            fi
+            if docker exec "$container" /app/kb -healthcheck; then
+              break
+            fi
+            sleep 1
+          done
+          url="http://$(docker port "$container" 8080/tcp)"
+          curl -fsS "$url/healthz" | jq -e '.status == "ok" and .authRequired'
+          test "$(docker exec "$container" /app/kb -version)" = "kb $TAG"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/healthz")" = 200
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/api/docs")" = 401
+          curl -fsS "$url/" | grep -q 'id="root"'
+          jar="$RUNNER_TEMP/moling-cookies"
+          jq -n '{password: env.KB_ADMIN_PASSWORD}' | curl -fsS -c "$jar" --json @- "$url/api/auth/login" | jq -e '.authenticated'
+          curl -fsS -b "$jar" "$url/api/docs" | jq -e 'any(.[]; .docId == "sample")'
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Select image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/moling
+          flavor: latest=false
+          tags: |
+            type=raw,value=${{ env.TAG }}
+            type=semver,pattern={{version}},value=${{ env.TAG }},enable=${{ !contains(env.TAG, '-') }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }},enable=${{ needs.verify.outputs.is_latest_minor == 'true' }}
+            type=raw,value=latest,enable=${{ needs.verify.outputs.is_latest == 'true' }}
+          labels: |
+            org.opencontainers.image.revision=${{ needs.verify.outputs.commit }}
+            org.opencontainers.image.version=${{ env.TAG }}
+      - name: Publish multi-architecture image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: VERSION=${{ env.TAG }}

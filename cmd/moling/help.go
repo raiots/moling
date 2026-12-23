@@ -15,6 +15,7 @@ type command struct {
 }
 
 const (
+	versionAlias = "--version"
 	local        = "none"
 	read         = "read"
 	propose      = "propose or write"
@@ -27,6 +28,7 @@ const (
 )
 
 var commands = []command{
+	{"version", "", local, "Print the local CLI build version. Alias: moling " + versionAlias + ".", "version --json"},
 	{"guide", "", local, "Read the agent workflow and conflict recovery steps.", "guide --json"},
 	{"schema", "", local, "Print the command and payload schema as JSON.", "schema"},
 	{"auth login", "--server <url> [--token-stdin]", read, "Verify and save a token. Use a hidden prompt, --token-stdin or MOLING_TOKEN. Never use --token.", "auth login --server http://127.0.0.1:8080 --token-stdin"},

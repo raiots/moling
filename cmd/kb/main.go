@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -17,6 +20,41 @@ import (
 	"moling/internal/httpapi"
 	"moling/internal/store"
 )
+
+var buildVersion = "dev"
+
+func checkHealth(addr string) error {
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return err
+	}
+	if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+		return err
+	}
+	client := http.Client{
+		Timeout:       3 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	resp, err := client.Get("http://127.0.0.1:" + port + "/healthz")
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("health check returned %s", resp.Status)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4097))
+	if err != nil {
+		return err
+	}
+	var health struct {
+		Status string `json:"status"`
+	}
+	if len(body) > 4096 || json.Unmarshal(body, &health) != nil || health.Status != "ok" {
+		return errors.New("unexpected health check response")
+	}
+	return nil
+}
 
 func env(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
@@ -64,7 +102,20 @@ func formatStartupError(err error) string {
 }
 
 func main() {
+	version := flag.Bool("version", false, "Print the server build version and exit")
+	healthcheck := flag.Bool("healthcheck", false, "Check the local server health and exit")
+	flag.Parse()
+	if *version {
+		fmt.Println("kb", buildVersion)
+		return
+	}
 	addr := env("KB_ADDR", "127.0.0.1:8080")
+	if *healthcheck {
+		if err := checkHealth(addr); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if err := validateListenAddr(addr); err != nil {
 		log.Fatal(err)
 	}
