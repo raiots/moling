@@ -27,7 +27,7 @@ async function singleToggle(page: Page, expanded: boolean) {
   }
 }
 
-test('目录按钮在栏头与顶栏之间切换，抽屉快捷键不改变桌面偏好', async ({ page }) => {
+test('Move the tree toggle between headers and keep drawer shortcuts independent of desktop preferences', async ({ page }) => {
   await row(page, 'sample').getByRole('link').click()
   await expect(path(page)).toHaveText('机翼载荷反演笔记')
   await singleToggle(page, true)
@@ -65,7 +65,7 @@ test('目录按钮在栏头与顶栏之间切换，抽屉快捷键不改变桌�
   await singleToggle(page, true)
 })
 
-test('设置页保留文稿树，偏好即时生效并在下次启动恢复，MCP 仅说明规划', async ({ page }) => {
+test('Keep the tree in settings, apply preferences immediately, restore them on restart, and show MCP plans only', async ({ page }) => {
   await settings(page).click()
   await expect(path(page)).toHaveText('设置')
   await expect(tree(page).getByRole('link')).toHaveCount(4)
@@ -92,7 +92,7 @@ test('设置页保留文稿树，偏好即时生效并在下次启动恢复，MC
   await expect(root).not.toHaveAttribute('data-theme')
 })
 
-test('页面菜单仅归档，搜索框无原生清除图标，点击清空后恢复输入焦点', async ({ page }) => {
+test('Limit the page menu to archive, hide native search clearing, and refocus after clearing', async ({ page }) => {
   await row(page, 'sample').getByRole('link').click()
   await expect(path(page)).toHaveText('机翼载荷反演笔记')
   await row(page, 'sample').hover()

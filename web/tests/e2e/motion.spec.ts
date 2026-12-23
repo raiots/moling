@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './helpers'
 import { modeSwitch, openSample, switchMode } from './reviewHelpers'
 
-test('原稿和润色同排，展开和收起期间原稿逐步移动，退出后清理装饰', async ({ page }) => {
+test('Align the draft and AI revision, move the draft gradually during transitions, and clear decorations on exit', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 840 })
   await openSample(page)
   const thumb = modeSwitch(page).locator(':scope > [aria-hidden=true]')

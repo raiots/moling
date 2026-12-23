@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { body, save, test, title } from './helpers'
 import { capture, modeSwitch, openSample, switchMode } from './reviewHelpers'
 
-test('空白稿自动聚焦与鼠标点击只显示光标，Tab 和反向 Tab 显示焦点', async ({ page }) => {
+test('Show only the caret on autofocus and click and show focus indicators for Tab and Shift+Tab', async ({ page }) => {
   await page.goto('/')
   const editor = body(page)
   await expect(editor).toBeFocused()
@@ -26,7 +26,7 @@ test('空白稿自动聚焦与鼠标点击只显示光标，Tab 和反向 Tab �
   }
 })
 
-test('清空样例标题后只看 AI 显示默认标题与来源说明', async ({ page }) => {
+test('Show the default title and source in AI-only mode after clearing the sample title', async ({ page }) => {
   await openSample(page)
   await title(page).fill('')
   await expect(title(page)).toHaveValue('')
@@ -35,7 +35,7 @@ test('清空样例标题后只看 AI 显示默认标题与来源说明', async (
   await expect(page.locator('section footer')).toContainText('非实时模型输出')
 })
 
-test('手机深色长文可滚至文末，未保存时顶栏控件完整可见', async ({ page }) => {
+test('Scroll to the end of a long document in mobile dark mode and keep unsaved toolbar controls visible', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 840 })
   await page.emulateMedia({ colorScheme: 'dark' })
   await openSample(page)
@@ -52,7 +52,7 @@ test('手机深色长文可滚至文末，未保存时顶栏控件完整可见',
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-test('真实滚轮滚动长文，顶栏在 8 px 后出现细线且不改变高度', async ({ page }) => {
+test('Show a divider after 8 px of wheel scrolling without changing toolbar height', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 840 })
   await openSample(page)
   await switchMode(page, '只看我')

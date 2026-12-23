@@ -14,7 +14,7 @@ export async function withServer<T>(request: APIRequestContext, data: string, ru
   server.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk })
   function checkRunning() {
     if (server.exitCode !== null || server.signalCode !== null) {
-      throw new Error(`Go 服务提前退出（${server.exitCode ?? server.signalCode}）\n${stderr}`)
+      throw new Error(`kb server exited early (${server.exitCode ?? server.signalCode})\n${stderr}`)
     }
   }
   try {

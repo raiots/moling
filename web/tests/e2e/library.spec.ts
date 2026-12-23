@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test, title } from './helpers'
 
-test('目录只展示已生效页面，重新加载可恢复三级页面', async ({ page, request }) => {
+test('Show only active pages and restore a three-level tree on reload', async ({ page, request }) => {
   const docs = await (await request.get('/api/docs')).json()
   expect(docs.some((d: { kind: string }) => d.kind === 'memo')).toBe(true)
   expect(docs.some((d: { reviewStatus: string }) => d.reviewStatus === 'pending')).toBe(true)

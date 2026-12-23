@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test, body, title, openPage } from './helpers'
 
-test('桌面、平板与手机，检查选区、焦点、外观和目录', async ({ page }) => {
+test('Check selection, focus, appearance, and navigation on desktop, tablet, and phone', async ({ page }) => {
   const errors: Error[] = []
   page.on('pageerror', error => errors.push(error))
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -68,7 +68,7 @@ test('桌面、平板与手机，检查选区、焦点、外观和目录', async
   expect(errors).toEqual([])
 })
 
-test('选区操作、链接验证、收起和 Esc', async ({ page }) => {
+test('Handle selection actions, link validation, collapse, and Escape', async ({ page }) => {
   await page.goto('/')
   await expect(body(page)).toBeFocused()
   await page.keyboard.insertText('选中这一行')
@@ -87,7 +87,7 @@ test('选区操作、链接验证、收起和 Esc', async ({ page }) => {
   await expect(page.getByRole('toolbar')).toHaveCount(0)
 })
 
-test('长文、长标题无横向溢出，滚动至顶部附近时工具条向下翻转', async ({ page }) => {
+test('Prevent horizontal overflow with long titles and text and flip the toolbar below selections near the top', async ({ page }) => {
   await page.goto('/')
   await title(page).fill('沿机翼展向的分布载荷与局部截面受力'.repeat(30))
   await page.keyboard.press('Enter')

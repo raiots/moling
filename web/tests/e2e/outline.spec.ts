@@ -16,7 +16,7 @@ async function capture(page: Page, name: string) {
   await page.screenshot({ path: '../bin/10-outline/outline-' + name + '.png', animations: 'disabled' })
 }
 
-test('Moling 和三个视图垂直排列在常驻文稿树上方，桌面与手机抽屉共用结构', async ({ page }) => {
+test('Stack Moling and three views above the persistent tree on desktop and in the mobile drawer', async ({ page }) => {
   await row(page, 'sample').getByRole('link').click()
   await expect(title(page)).toHaveValue(sample)
   const panel = directory(page)
@@ -53,7 +53,7 @@ test('Moling 和三个视图垂直排列在常驻文稿树上方，桌面与手�
   }
 })
 
-test('各视图高亮互斥，返回原稿保留编辑器、选区、阅读位置和撤销历史', async ({ page }) => {
+test('Highlight one view and preserve the editor, selection, reading position, and undo history on return', async ({ page }) => {
   const editor = await body(page).elementHandle()
   await body(page).focus()
   await page.keyboard.insertText('原稿'.repeat(1200) + '选区')
@@ -91,7 +91,7 @@ test('各视图高亮互斥，返回原稿保留编辑器、选区、阅读位�
   }
 })
 
-test('正文保留链接快捷键，组合输入跳过搜索，正文外可直接搜索', async ({ page }) => {
+test('Keep the editor link shortcut, skip search during composition, and enable search outside the editor', async ({ page }) => {
   await body(page).focus()
   await page.keyboard.press('Control+k')
   await expect(page.getByLabel('链接地址')).toBeFocused()
@@ -109,7 +109,7 @@ test('正文保留链接快捷键，组合输入跳过搜索，正文外可直�
   await expect(search(page)).toHaveValue('')
 })
 
-test('中文关键词和标签检索、文稿与随记跳转、待审和归档隔离', async ({ page }) => {
+test('Search Chinese keywords and tags, open documents and memos, and exclude pending and archived items', async ({ page }) => {
   await viewButton(page, '随记').click()
   await expect(page.getByRole('main')).toContainText('下次反演')
   await capture(page, 'timeline-1440')
@@ -144,7 +144,7 @@ test('中文关键词和标签检索、文稿与随记跳转、待审和归档�
   await expect(page.getByRole('main', { name: '随记时间流' })).toContainText('下次反演')
 })
 
-test('审稿箱仅显示待审提案，确认后展开父页，人工编辑后仍不进入待审列表', async ({ page, request }) => {
+test('List only pending proposals, expand the parent on approval, and keep edited documents out of the queue', async ({ page, request }) => {
   await viewButton(page, '审稿箱').click()
   const ai = review(page)
   await expect(ai).toContainText('建议放入「' + sample + '」')
@@ -169,7 +169,7 @@ test('审稿箱仅显示待审提案，确认后展开父页，人工编辑后�
   await expect(row(page, 'ai-inbox-1')).toHaveAttribute('data-authorship', 'mixed')
 })
 
-test('预览返回审稿箱后忽略，列表与计数同步且停留在审阅页', async ({ page }) => {
+test('Dismiss after returning from preview and update the list and count without leaving review', async ({ page }) => {
   await previewProposal(page)
   await path(page).getByRole('button', { name: '审稿箱' }).click()
   await review(page).getByRole('button', { name: '忽略' }).click()
@@ -180,7 +180,7 @@ test('预览返回审稿箱后忽略，列表与计数同步且停留在审阅�
   await expect(title(page)).toHaveValue('')
 })
 
-test('改选二级页面后展开祖先并按三级路径打开', async ({ page }) => {
+test('Expand ancestors and open the third-level path after selecting a second-level parent', async ({ page }) => {
   await row(page, 'sample').getByRole('button', { name: /收起/ }).click()
   await viewButton(page, '审稿箱').click()
   await review(page).getByRole('button', { name: '改选位置' }).click()
@@ -190,7 +190,7 @@ test('改选二级页面后展开祖先并按三级路径打开', async ({ page 
   await expect(path(page)).toHaveText(sample + ' / 振型截断与病态性 / ' + proposal)
 })
 
-test('另一窗口先确认后，审稿箱显示 412 提示和实际归属', async ({ page, request }) => {
+test('Show the 412 conflict and actual placement after approval in another window', async ({ page, request }) => {
   await viewButton(page, '审稿箱').click()
   const url = '/api/docs/ai-inbox-1'
   const version = (await request.get(url)).headers().etag!

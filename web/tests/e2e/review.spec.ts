@@ -5,7 +5,7 @@ import sample from '../../../fixtures/sample.json' with { type: 'json' }
 
 test.beforeEach(async ({ page }) => openSample(page))
 
-test('每篇稿件的模式记忆，只看 AI 只显示实际结果，空稿可返回', async ({ page }) => {
+test('Remember modes per document, show only available AI results, and return from empty drafts', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 840 })
   await switchMode(page, '只看 AI')
   await expect(page.locator('article')).toHaveAttribute('inert', '')
@@ -33,7 +33,7 @@ test('每篇稿件的模式记忆，只看 AI 只显示实际结果，空稿可�
   await expect(currentMode(page)).toHaveAccessibleName('只看 AI')
 })
 
-test('只改第三段，仅第二条润色基于旧稿，展开快照不写入原稿', async ({ page }) => {
+test('Mark only the second revision stale after editing paragraph three and keep snapshots out of the draft', async ({ page }) => {
   const p3 = page.locator('[data-id=p3]')
   await p3.click()
   await page.keyboard.press('End')
@@ -60,7 +60,7 @@ test('只改第三段，仅第二条润色基于旧稿，展开快照不写入�
   expect(await snapshot()).toEqual(before)
 })
 
-test('切换三种模式保持编辑器、选区、正文与修订，撤销仅删除上次编辑', async ({ page }) => {
+test('Preserve editor, selection, text, and revision across three modes and undo only the last edit', async ({ page }) => {
   const root = await body(page).elementHandle()
   const p3 = page.locator('[data-id=p3]')
   await p3.click()
@@ -84,7 +84,7 @@ test('切换三种模式保持编辑器、选区、正文与修订，撤销仅�
   await expect(page.getByText('基于旧稿')).toHaveCount(0)
 })
 
-test('组合输入延后切换，带润色的段末回车和退格合并只修改人工段落', async ({ page }) => {
+test('Defer switching during composition and limit paragraph splits and merges to human text', async ({ page }) => {
   const first = page.locator('[data-id=p1]')
   await first.click()
   await page.keyboard.press('End')
@@ -110,7 +110,7 @@ test('组合输入延后切换，带润色的段末回车和退格合并只修�
   await expect(page.locator('[data-group-id=g1]')).toContainText('基于旧稿')
 })
 
-test('跨段局部复制排除内联润色，纯人工导出保持原稿', async ({ page, context }) => {
+test('Exclude inline AI revisions from partial cross-paragraph copies and export the original draft', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   for (const mode of ['对照', '只看我']) {
     if (mode !== '对照') await switchMode(page, mode)
@@ -137,7 +137,7 @@ test('跨段局部复制排除内联润色，纯人工导出保持原稿', async
   }
 })
 
-test('合并删除源 ID 时待重新关联，撤销后重新显示原润色', async ({ page }) => {
+test('Require reassociation after merging away a source ID and restore the revision on undo', async ({ page }) => {
   const third = page.locator('[data-id=p3]')
   await third.click({ position: { x: 2, y: 14 } })
   await page.keyboard.press('Backspace')

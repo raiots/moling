@@ -23,13 +23,13 @@ func env(key, fallback string) string {
 func validateListenAddr(addr string) error {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
-		return fmt.Errorf("KB_ADDR 监听地址无效: %w", err)
+		return fmt.Errorf("invalid KB_ADDR listen address: %w", err)
 	}
 	if host != "localhost" && !net.ParseIP(host).IsLoopback() {
-		return fmt.Errorf("KB_ADDR %q 被拒绝，演示服务仅允许 localhost 或回环 IP", addr)
+		return fmt.Errorf("KB_ADDR %q rejected: only localhost or a loopback IP is allowed", addr)
 	}
 	if _, err := strconv.ParseUint(port, 10, 16); err != nil {
-		return fmt.Errorf("KB_ADDR %q 的端口无效", addr)
+		return fmt.Errorf("invalid port in KB_ADDR %q", addr)
 	}
 	return nil
 }
@@ -55,6 +55,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Printf("本地演示 http://%s", listener.Addr().String())
+	log.Printf("listening on http://%s", listener.Addr().String())
 	log.Fatal(server.Serve(listener))
 }

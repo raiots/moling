@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { humanFields } from '../../src/domain/document'
 
-test('Go 校验与前端派生的 Markdown 一致，拒绝空值及篡改并保留版本', async ({ request }) => {
+test('Match Go validation to frontend Markdown and reject empty or altered values without changing the version', async ({ request }) => {
   const path = '/api/docs/draft'
   const headers = { 'If-Match': (await request.get(path)).headers().etag! }
   const link = { type: 'link', attrs: { href: '/a(b)', title: '标题 "一" \\' } }

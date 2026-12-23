@@ -20,7 +20,7 @@ const shoot = async (page: Page, name: string) => {
   await page.screenshot({ path: '../bin/08-memos/' + name + '.png', animations: 'disabled' })
 }
 
-test('时间流按创建时间倒序，筛选与收件箱隔离，真实滚轮浏览', async ({ page }) => {
+test('Order memos newest first, isolate filters from the inbox, and scroll with the mouse wheel', async ({ page }) => {
   await timeline(page).click()
   await page.keyboard.press('Escape')
   await expect(path(page)).toHaveText('随记')
@@ -62,7 +62,7 @@ test('时间流按创建时间倒序，筛选与收件箱隔离，真实滚轮�
   await expect(title(page)).toHaveValue('测点布设记录')
 })
 
-test('快捷发布多行随记，编辑、刷新后保留正文、类型与唯一段落 ID，目录隔离', async ({ page, request }) => {
+test('Quickly publish multiline memos and preserve text, type, unique paragraph IDs, and tree isolation after editing and reload', async ({ page, request }) => {
   await timeline(page).click()
   const text = '重复测量 #实验 #标定\n\n' + '测点'.repeat(80) + '观测结束'
   await compose(page).fill(text)
@@ -106,7 +106,7 @@ test('快捷发布多行随记，编辑、刷新后保留正文、类型与唯�
 })
 
 for (const kind of ['externalPaste', 'blockquote']) {
-  test(`时间流${kind === 'externalPaste' ? '双击' : '回车'}打开正文编辑器，保存后保留 ${kind} 和段落 ID`, async ({ page, request }) => {
+  test(`Open the timeline editor with ${kind === 'externalPaste' ? 'a double-click' : 'Enter'} and preserve ${kind} and paragraph IDs on save`, async ({ page, request }) => {
     const text = { type: 'text', text: '原始摘录' }
     const paragraph = { type: 'paragraph', attrs: { id: 'excerpt' }, content: [text] }
     const first = kind === 'externalPaste'
@@ -147,7 +147,7 @@ for (const kind of ['externalPaste', 'blockquote']) {
   })
 }
 
-test('另一窗口给当前随记添加来源标记后，时间流打开最新富文本快照', async ({ page, request }) => {
+test('Load the latest rich text after another window adds provenance to a memo', async ({ page, request }) => {
   await page.goto('/?doc=memo-1')
   await expect(body(page)).toContainText('下次反演')
   await path(page).getByRole('button', { name: '随记' }).click()
@@ -163,7 +163,7 @@ test('另一窗口给当前随记添加来源标记后，时间流打开最新�
   await expect(body(page).locator('[data-origin="external-paste"]')).toHaveText('最新摘录')
 })
 
-test('引用两条随记创作，改名移动和刷新保留关联，解除和补充引用均不改原随记', async ({ page, request }) => {
+test('Keep both memo citations across rename, move, and reload and leave sources unchanged when editing citations', async ({ page, request }) => {
   const originals = () => Promise.all(['memo-2', 'memo-1'].map(async id => (await request.get('/api/docs/' + id)).json()))
   const before = await originals()
   await timeline(page).click()
@@ -211,7 +211,7 @@ test('引用两条随记创作，改名移动和刷新保留关联，解除和�
   expect(await originals()).toEqual(before)
 })
 
-test('已确认 AI 文稿与人工补写后的来源筛选', async ({ page }) => {
+test('Filter approved AI documents by source before and after human edits', async ({ page }) => {
   await viewButton(page, '审稿箱').click()
   await page.getByRole('button', { name: '确认放入' }).click()
   await expect(row(page, 'ai-inbox-1')).toBeVisible()
@@ -229,7 +229,7 @@ test('已确认 AI 文稿与人工补写后的来源筛选', async ({ page }) =>
   await expect(entries(page)).toContainText('人机协作')
 })
 
-test('切换时间流保留原稿实例、阅读位置、选区与撤销栈', async ({ page }) => {
+test('Preserve the editor, reading position, selection, and undo history across timeline visits', async ({ page }) => {
   await body(page).focus()
   const editor = await body(page).elementHandle()
   await page.keyboard.insertText('写作'.repeat(1000) + '最后四字')
@@ -252,7 +252,7 @@ test('切换时间流保留原稿实例、阅读位置、选区与撤销栈', as
   await expect(compose(page)).toHaveValue('尚未发布')
 })
 
-test('375 px 长标签、长随记、行内筛选与手机抽屉', async ({ page }) => {
+test('Fit long tags, long memos, inline filters, and the mobile drawer at 375 px', async ({ page }) => {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 375, height: 740 })
   await toggle(page)
@@ -269,7 +269,7 @@ test('375 px 长标签、长随记、行内筛选与手机抽屉', async ({ page
   await expect(entries(page)).toHaveCount(3)
 })
 
-test('编辑已筛选的随记后更新正文标签索引，旧标签消失时恢复时间流', async ({ page, request }) => {
+test('Reindex tags after filtered edits and restore the timeline when the old tag disappears', async ({ page, request }) => {
   await timeline(page).click()
   const items = entries(page)
   await items.first().locator('p button').click()
@@ -288,7 +288,7 @@ test('编辑已筛选的随记后更新正文标签索引，旧标签消失时�
   await expect(items).toHaveCount(2)
 })
 
-test('原位编辑较早的随记，保留草稿、创建时间与排序，带版本保存并持久化', async ({ page, request }) => {
+test('Edit an older memo in place with version checks and preserve the draft, creation time, and order', async ({ page, request }) => {
   const url = '/api/docs/memo-1'
   const original: Snapshot = await (await request.get(url)).json()
   await timeline(page).click()
@@ -324,7 +324,7 @@ test('原位编辑较早的随记，保留草稿、创建时间与排序，带�
   await expect(edit(page)).toHaveValue(text)
 })
 
-test('另一窗口先保存时保留编辑输入，取消恢复未发布草稿，重新编辑读取最新版', async ({ page, context }) => {
+test('Keep input on concurrent save conflicts, restore the draft on cancel, and reopen the latest version', async ({ page, context }) => {
   await timeline(page).click()
   await compose(page).fill('草稿')
   await entries(page).first().press('Enter')
@@ -352,7 +352,7 @@ test('另一窗口先保存时保留编辑输入，取消恢复未发布草稿�
   await expect(compose(page)).toHaveValue('草稿')
 })
 
-test('从搜索打开后原位编辑同一条随记，再次打开时显示最新正文', async ({ page }) => {
+test('Edit a memo opened from search and show the updated text on reopen', async ({ page }) => {
   for (const query of ['下次反演', '重新核验']) {
     await viewButton(page, '搜索').click()
     await page.getByRole('searchbox').fill(query)
@@ -368,7 +368,7 @@ test('从搜索打开后原位编辑同一条随记，再次打开时显示最�
   }
 })
 
-test('深色随记编辑框无聚焦外框，筛选箭头居中，窄屏从列表滚回发布框', async ({ page }) => {
+test('Check dark editor outlines, filter arrow alignment, and scrolling back to the composer on narrow screens', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await timeline(page).click()
   await compose(page).focus()

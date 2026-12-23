@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test, body, title, openPage, menu, downloadText, save } from './helpers'
 import sample from '../../../fixtures/sample.json' with { type: 'json' }
 
-test('首访直接写作，标题与正文双向切换，组合输入结束后自动保存', async ({ page, request }) => {
+test('Start writing on first visit, switch between title and body, and autosave after composition', async ({ page, request }) => {
   const before = (await request.get('/api/docs/draft')).headers().etag
   const response = await page.goto('/')
   expect(response?.headers()['cache-control']).toBe('no-cache')
@@ -30,7 +30,7 @@ test('首访直接写作，标题与正文双向切换，组合输入结束后�
   await expect(first).toHaveAttribute('data-id', id!)
 })
 
-test('输入规则和快捷键即时转换，恢复格式与导出 Markdown', async ({ page }) => {
+test('Apply input rules and shortcuts, restore formatting, and export Markdown', async ({ page }) => {
   await page.goto('/')
   await expect(body(page)).toBeFocused()
   const keys = page.keyboard
@@ -65,7 +65,7 @@ test('输入规则和快捷键即时转换，恢复格式与导出 Markdown', as
   expect(text).toContain('1. **有序**')
 })
 
-test('示例回访、人工导出和跨段复制均隔离固定润色，切稿清空撤销', async ({ page, context }) => {
+test('Exclude AI revisions from reopened drafts, exports, and cross-paragraph copies and reset undo on document switch', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/')
   await expect(body(page)).toBeFocused()
@@ -94,7 +94,7 @@ test('示例回访、人工导出和跨段复制均隔离固定润色，切稿�
   await expect(body(page)).toHaveText('保留在原稿')
 })
 
-test('粘贴真实 HTML，过滤脚本事件和危险链接，重复段落 ID 唯一', async ({ context, page }) => {
+test('Sanitize pasted HTML events and unsafe links and assign unique IDs to duplicate paragraphs', async ({ context, page }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/')
   await expect(body(page)).toBeFocused()
@@ -117,7 +117,7 @@ test('粘贴真实 HTML，过滤脚本事件和危险链接，重复段落 ID �
   await save(page)
 })
 
-test('Chromium 合成输入期间隐藏工具条、暂缓保存，提交候选文本后恢复', async ({ page }) => {
+test('Hide the toolbar and defer saving during Chromium composition until text is committed', async ({ page }) => {
   const client = await page.context().newCDPSession(page)
   await page.goto('/')
   await expect(body(page)).toBeFocused()
@@ -135,7 +135,7 @@ test('Chromium 合成输入期间隐藏工具条、暂缓保存，提交候选�
   await expect(body(page)).toHaveText('中文')
 })
 
-test('外部粘贴可单独撤销，来源随原稿保存并恢复，内部复制和剪切保持来源', async ({ page, context, request }) => {
+test('Undo external paste separately and preserve provenance across reload, copy, and cut', async ({ page, context, request }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/')
   const editor = body(page)

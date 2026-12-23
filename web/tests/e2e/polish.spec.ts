@@ -23,7 +23,7 @@ async function pageMenu(page: Page, id: string) {
 }
 
 for (const width of [1440, 1280, 1024, 768, 375]) {
-  test(width + ' px 首次加载、切换目录与桌面偏好', async ({ page }) => {
+  test(width + ' px initial load, tree toggling, and desktop preferences', async ({ page }) => {
     await page.setViewportSize({ width, height: 840 })
     await page.goto('/?doc=sensor-grid')
     await expect(title(page)).toHaveValue('测点布设记录')
@@ -59,7 +59,7 @@ for (const width of [1440, 1280, 1024, 768, 375]) {
   })
 }
 
-test('三级路径与缩进高亮，点击祖先回到示例，精简菜单仅导出人工内容', async ({ page }) => {
+test('Highlight three-level paths and indentation, navigate to ancestors, and export only human content', async ({ page }) => {
   await row(page, 'sensor-grid').getByRole('link').click()
   const nav = page.getByRole('navigation', { name: '文稿路径' })
   await expect(nav).toHaveText('机翼载荷反演笔记 / 振型截断与病态性 / 测点布设记录')
@@ -92,7 +92,7 @@ test('三级路径与缩进高亮，点击祖先回到示例，精简菜单仅�
   for (const group of sample.runs[0]!.groups) expect(text).not.toContain(group.outputs[0]!.text)
 })
 
-test('深色时间流筛选菜单支持键盘，时间流隐藏导出', async ({ page }) => {
+test('Navigate dark timeline filters by keyboard and hide export in the timeline', async ({ page }) => {
   await viewButton(page, '随记').click()
   await expect(page.locator('article p button')).toHaveCount(2)
   await page.emulateMedia({ colorScheme: 'dark' })
@@ -108,7 +108,7 @@ test('深色时间流筛选菜单支持键盘，时间流隐藏导出', async ({
   await expect(more(page)).toHaveCount(0)
 })
 
-test('归档当前稿所在子树，保留磁盘稿并切换文稿，刷新不复现', async ({ page, request }) => {
+test('Archive the active subtree, retain files, and switch documents across reload', async ({ page, request }) => {
   await row(page, 'sensor-grid').getByRole('link').click()
   await expect(body(page)).toBeFocused()
   await page.keyboard.insertText('归档前的修改')
@@ -123,7 +123,7 @@ test('归档当前稿所在子树，保留磁盘稿并切换文稿，刷新不�
   expect(archived.humanMarkdown).toContain('归档前的修改')
 })
 
-test('仅归档整棵子树，刷新后目录和搜索排除归档稿，磁盘保留，清空目录后自动新建', async ({ page, request }, info) => {
+test('Archive entire subtrees, exclude archived files from navigation and search, and create a draft when the tree empties', async ({ page, request }, info) => {
   await row(page, 'sample').getByRole('link').click()
   await expect(title(page)).toHaveValue(sample.title)
   await pageMenu(page, 'sample')
@@ -153,7 +153,7 @@ test('仅归档整棵子树，刷新后目录和搜索排除归档稿，磁盘�
   await expect(row(page, 'draft')).toHaveCount(0)
 })
 
-test('归档前新增子页产生冲突，保留整个子树和当前稿', async ({ page, request }) => {
+test('Preserve the subtree and active document when a new child conflicts with archival', async ({ page, request }) => {
   await pageMenu(page, 'sample')
   const child = await request.post('/api/docs', { data: { kind: 'doc', title: '新增子页', parentId: 'sample' } })
   expect(child.ok()).toBe(true)
@@ -163,7 +163,7 @@ test('归档前新增子页产生冲突，保留整个子树和当前稿', async
   await expect(row(page, 'draft').getByRole('link')).toHaveAttribute('aria-current', 'true')
 })
 
-test('归档活动父页后跳过全部后代，打开下一篇文稿', async ({ page, request }) => {
+test('Skip all descendants and open the next document after archiving the active parent', async ({ page, request }) => {
   const next = await request.post('/api/docs', { data: { kind: 'doc', title: '下一篇文稿' } })
   expect(next.ok()).toBe(true)
   await page.goto('/?doc=sample')
@@ -174,7 +174,7 @@ test('归档活动父页后跳过全部后代，打开下一篇文稿', async ({
   await expect(row(page, (await next.json()).docId).getByRole('link')).toHaveAttribute('aria-current', 'true')
 })
 
-test('归档相邻页面后保持当前编辑器、更新排序版本并能继续保存', async ({ page, request }) => {
+test('Preserve the editor, refresh ordering versions, and save after archiving a neighboring page', async ({ page, request }) => {
   await row(page, 'sample').getByRole('link').click()
   await expect(title(page)).toHaveValue(sample.title)
   const editor = await body(page).elementHandle()

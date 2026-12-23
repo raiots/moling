@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { body, save, title } from './helpers'
 import { path, previewProposal, proposal, row, test, tree, viewButton } from './treeFixture'
 
-test('折叠并展开三级目录，编辑父页面并新建子页', async ({ page }) => {
+test('Collapse and expand three levels, edit the parent, and create a child', async ({ page }) => {
   const collapse = row(page, 'wing-modes').getByRole('button', { name: /收起/ })
   await collapse.click()
   await expect(row(page, 'sensor-grid')).toBeHidden()
@@ -23,7 +23,7 @@ test('折叠并展开三级目录，编辑父页面并新建子页', async ({ pa
   await expect(body(page)).toContainText('补充说明')
 })
 
-test('跨级拖回根目录，保留当前稿与撤销，再拖回三级', async ({ page }) => {
+test('Drag to the root and back to level three while preserving the active document and undo history', async ({ page }) => {
   const leaf = row(page, 'sensor-grid')
   await leaf.getByText('测点布设记录').click()
   await expect(body(page)).toBeFocused()
@@ -46,7 +46,7 @@ test('跨级拖回根目录，保留当前稿与撤销，再拖回三级', async
   await expect(path(page)).toHaveText('机翼载荷反演笔记 / 振型截断与病态性 / 测点布设记录')
 })
 
-test('成环与超深不发送移动请求，合法移动保留子树，版本冲突刷新目录', async ({ page, request }) => {
+test('Block cyclic and overly deep moves locally, preserve valid subtrees, and refresh on version conflicts', async ({ page, request }) => {
   const moves: string[] = []
   page.on('request', req => { if (req.url().endsWith('/move')) moves.push(req.url()) })
   const root = row(page, 'sample')
@@ -70,7 +70,7 @@ test('成环与超深不发送移动请求，合法移动保留子树，版本�
   await expect(row(page, 'sensor-grid')).toHaveAttribute('data-depth', '1')
 })
 
-test('待审提案隔离，一键确认后编辑升级为人机协作', async ({ page }) => {
+test('Isolate pending proposals and mark approved documents as collaborative after human edits', async ({ page }) => {
   await expect(tree(page).getByText(proposal)).toHaveCount(0)
   await row(page, 'sample').getByRole('button', { name: /收起/ }).click()
   await previewProposal(page)
@@ -93,7 +93,7 @@ test('待审提案隔离，一键确认后编辑升级为人机协作', async ({
   await expect(body(page)).toContainText('我的修改')
 })
 
-test('标签添加、去重与删除随稿件保存', async ({ page }) => {
+test('Save tag additions, deduplication, and removals with the document', async ({ page }) => {
   for (const tag of ['记录', '#记录']) {
     await page.getByRole('button', { name: '+ 标签' }).click()
     await page.getByLabel('新标签').fill(tag)
@@ -109,7 +109,7 @@ test('标签添加、去重与删除随稿件保存', async ({ page }) => {
   await expect(page.getByText('#记录')).toHaveCount(0)
 })
 
-test('拖到上下边缘重排，保留相邻活动稿的版本、引用与正文', async ({ page, request }) => {
+test('Reorder at row edges and preserve the active neighbor version, citations, and text', async ({ page, request }) => {
   const create = await request.post('/api/docs', { data: { kind: 'doc', title: '引用页', citations: ['memo-1'] } })
   const { docId } = await create.json()
   await page.reload()
@@ -130,7 +130,7 @@ test('拖到上下边缘重排，保留相邻活动稿的版本、引用与正�
   await expect(body(page)).toContainText('随记摘录')
 })
 
-test('新建一级文稿后可直接输入，提案与长目录隔离并可滚动', async ({ page, request }) => {
+test('Type immediately in a new root document and scroll a long tree without pending proposals', async ({ page, request }) => {
   for (let i = 0; i < 24; i++) {
     const result = await request.post('/api/docs', { data: { kind: 'doc', title: '长文稿'.repeat(50) + i } })
     expect(result.ok()).toBe(true)
@@ -164,9 +164,9 @@ test('新建一级文稿后可直接输入，提案与长目录隔离并可滚�
   await expect(body(page)).toHaveText('一级文稿正文')
 })
 
-test.describe('触屏目录', () => {
+test.describe('Touch navigation in the document tree', () => {
   test.use({ hasTouch: true })
-  test('窄屏抽屉可触控选择三级页面，菜单不被遮挡', async ({ page }) => {
+  test('Select a third-level page by touch in the narrow drawer without obscuring menus', async ({ page }) => {
     await page.keyboard.press('Escape')
     await page.setViewportSize({ width: 375, height: 840 })
     await page.getByRole('button', { name: '文稿目录' }).tap()
@@ -183,7 +183,7 @@ test.describe('触屏目录', () => {
   })
 })
 
-test('一级书本按子页开合，无子页时静态对齐，二级箭头居中旋转', async ({ page }) => {
+test('Toggle root book icons with children, align leaf icons, and center rotating second-level arrows', async ({ page }) => {
   const sample = row(page, 'sample')
   const draft = row(page, 'draft')
   const book = sample.locator('button[aria-expanded]:not([aria-haspopup])')

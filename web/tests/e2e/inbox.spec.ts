@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { body, title } from './helpers'
 import { path, previewProposal, proposal, row, test, tree, viewButton } from './treeFixture'
 
-test('从审阅列表确认不切稿，待审计数自动隐藏', async ({ page }) => {
+test('Approve from the review list without switching documents and hide the empty count', async ({ page }) => {
   const editor = await body(page).elementHandle()
   await viewButton(page, '审稿箱').click()
   await page.getByRole('button', { name: '确认放入' }).click()
@@ -14,7 +14,7 @@ test('从审阅列表确认不切稿，待审计数自动隐藏', async ({ page 
   await expect(title(page)).toHaveValue('')
 })
 
-test('提案可直接改选根目录', async ({ page }) => {
+test('Allow proposals to be placed at the root', async ({ page }) => {
   await previewProposal(page)
   await page.getByRole('button', { name: '改选位置' }).click()
   await expect(page.getByRole('menuitem', { name: /测点布设记录/ })).toHaveCount(0)
@@ -23,7 +23,7 @@ test('提案可直接改选根目录', async ({ page }) => {
   await expect(path(page)).toHaveText(proposal)
 })
 
-test('忽略提案返回上一篇，刷新后不再出现在目录或待审列表', async ({ page }) => {
+test('Return to the previous document after dismissal and exclude the proposal from the tree and queue after reload', async ({ page }) => {
   await tree(page).getByText('测点布设记录').click()
   await expect(title(page)).toHaveValue('测点布设记录')
   await previewProposal(page)
@@ -35,7 +35,7 @@ test('忽略提案返回上一篇，刷新后不再出现在目录或待审列�
   await expect(tree(page).getByText(proposal)).toHaveCount(0)
 })
 
-test('桌面停靠与窄屏抽屉，深浅色目录与提案不超出视口', async ({ page }) => {
+test('Fit both themes and proposals in the desktop sidebar and narrow drawer', async ({ page }) => {
   for (const width of [1440, 768, 375]) {
     await page.setViewportSize({ width, height: 840 })
     if (width < 1024) {
@@ -64,7 +64,7 @@ test('桌面停靠与窄屏抽屉，深浅色目录与提案不超出视口', as
   }
 })
 
-test('其他窗口先确认时读取最新提案状态，保留实际归属', async ({ page, request }) => {
+test('Refresh proposal status and retain actual placement after approval in another window', async ({ page, request }) => {
   await previewProposal(page)
   await expect(body(page)).toHaveAttribute('contenteditable', 'false')
   const url = '/api/docs/ai-inbox-1'
@@ -80,7 +80,7 @@ test('其他窗口先确认时读取最新提案状态，保留实际归属', as
   await expect(page.getByRole('button', { name: '确认放入' })).toHaveCount(0)
 })
 
-test('另一窗口已归档的提案从旧待审列表移除，保留正在阅读的稿件', async ({ page, request }) => {
+test('Remove proposals archived elsewhere from the stale queue without changing the open document', async ({ page, request }) => {
   const url = '/api/docs/ai-inbox-1'
   const version = (await request.get(url)).headers().etag!
   const response = await request.post(url + '/archive', { headers: { 'If-Match': version }, data: {} })

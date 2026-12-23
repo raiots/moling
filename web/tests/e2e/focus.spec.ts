@@ -4,7 +4,7 @@ import { capture, currentMode, modeSwitch, openSample, switchMode } from './revi
 
 test.beforeEach(async ({ page }) => openSample(page))
 
-test('三档名称、键盘循环与焦点，组合输入结束后才应用选择', async ({ page }) => {
+test('Label all three modes, cycle keyboard focus, and defer selection until composition ends', async ({ page }) => {
   const radios = modeSwitch(page).getByRole('radio')
   await expect(radios).toHaveCount(3)
   for (const [i, name] of ['只看我', '对照', '只看 AI'].entries()) {
@@ -30,7 +30,7 @@ test('三档名称、键盘循环与焦点，组合输入结束后才应用选�
   await expect(currentMode(page)).toBeFocused()
 })
 
-test('旧聚焦偏好按文稿迁移至对照，无润色批次也能恢复', async ({ page }) => {
+test('Migrate legacy focus preferences to comparison per document even without AI revisions', async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem('readingMode:sample', 'focus-ai')
     localStorage.setItem('readingMode:draft', 'focus-human')
@@ -46,7 +46,7 @@ test('旧聚焦偏好按文稿迁移至对照，无润色批次也能恢复', as
     .toEqual(['compare', 'compare'])
 })
 
-test('左右拖动实时预览，释放时就近吸附，超出轨道时停在端点', async ({ page }) => {
+test('Preview dragging in both directions, snap on release, and clamp to track endpoints', async ({ page }) => {
   const track = modeSwitch(page)
   const thumb = track.locator(':scope > [aria-hidden=true]')
   const middle = (await currentMode(page).boundingBox())!
@@ -77,10 +77,10 @@ test('左右拖动实时预览，释放时就近吸附，超出轨道时停在�
   await expect(body(page)).toBeFocused()
 })
 
-test.describe('触屏拖动开关', () => {
+test.describe('Touch gestures on the mode switch', () => {
   test.use({ hasTouch: true, viewport: { width: 375, height: 812 } })
 
-  test('取消拖动回到原档，抬手后切换，轻触直接定位', async ({ page }) => {
+  test('Restore the mode on cancellation, switch on release, and select directly on tap', async ({ page }) => {
     const client = await page.context().newCDPSession(page)
     const box = (await currentMode(page).boundingBox())!
     const x = box.x + box.width / 2
@@ -97,7 +97,7 @@ test.describe('触屏拖动开关', () => {
   })
 })
 
-test('三档与主题截图，顶栏在手机、平板、桌面均完整可见', async ({ page }) => {
+test('Capture modes and themes with the full toolbar visible on phones, tablets, and desktops', async ({ page }) => {
   const track = modeSwitch(page)
   for (const width of [1440, 768, 375]) {
     await page.setViewportSize({ width, height: 840 })
@@ -128,7 +128,7 @@ test('三档与主题截图，顶栏在手机、平板、桌面均完整可见',
   }
 })
 
-test('长文跨视图保留可见光标段落及相对页顶的偏移', async ({ page }) => {
+test('Preserve the caret paragraph and its viewport offset across long document views', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 550 })
   const middle = page.locator('[data-id=p2]')
   await middle.click()

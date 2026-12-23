@@ -193,7 +193,7 @@ async function searchAndApprove(page: Page) {
   expect(await snapshot(page, 'ai-inbox-1')).toMatchObject({ reviewStatus: 'approved', parentId: 'sample' })
 }
 
-test('发布演练 · 从空白稿到审批、生产服务重启和多尺寸恢复', async ({ page }) => {
+test('Release workflow from a blank draft through approval, production restart, and responsive recovery', async ({ page }) => {
   test.setTimeout(90_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.stack ?? error.message))
@@ -203,12 +203,12 @@ test('发布演练 · 从空白稿到审批、生产服务重启和多尺寸恢�
   const data = await mkdtemp(join(tmpdir(), 'moling-release-'))
   try {
     const { archived, memo, before } = await withServer(page.request, data, async () => {
-      await test.step('冷启动与生产资源核对', () => coldStart(page))
-      await test.step('写入公式与外部粘贴', () => writeDraft(page))
-      await test.step('三档阅读与人工稿导出', () => reviewSample(page))
-      const archived = await test.step('子页跨级移动与归档', () => moveAndArchive(page))
-      const memo = await test.step('发布、原位编辑与标签筛选', () => editMemo(page))
-      await test.step('检索隔离与审批入树', () => searchAndApprove(page))
+      await test.step('Verify cold startup and production assets', () => coldStart(page))
+      await test.step('Insert formulas and paste external content', () => writeDraft(page))
+      await test.step('Check all three reading modes and export the human draft', () => reviewSample(page))
+      const archived = await test.step('Move a child across levels and archive it', () => moveAndArchive(page))
+      const memo = await test.step('Publish, edit in place, and filter by tag', () => editMemo(page))
+      await test.step('Verify search isolation and add approved proposals to the tree', () => searchAndApprove(page))
       await page.getByRole('button', { name: '设置', exact: true }).click()
       await page.getByRole('radio', { name: '深色' }).check()
       await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
@@ -216,7 +216,7 @@ test('发布演练 · 从空白稿到审批、生产服务重启和多尺寸恢�
       const before = await Promise.all(ids.map(id => snapshot(page, id)))
       return { archived, memo, before }
     })
-    await test.step('重启、刷新并核对快照和布局', () => withServer(page.request, data, async () => {
+    await test.step('Restart, reload, and verify snapshots and layout', () => withServer(page.request, data, async () => {
       await page.reload()
       await verifyBuild(page)
       await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')

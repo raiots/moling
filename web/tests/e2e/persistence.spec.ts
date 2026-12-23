@@ -3,7 +3,7 @@ import { test, body, title, downloadText, save } from './helpers'
 import { capture } from './reviewHelpers'
 import { serverURL, withServer } from './testServer'
 
-test('双标签页版本冲突保留本地输入，显式导出、强制保存与重新加载', async ({ page, context }) => {
+test('Preserve local input on tab conflicts and support export, forced save, and reload', async ({ page, context }) => {
   const other = await context.newPage()
   for (const tab of [page, other]) {
     await tab.goto('/')
@@ -43,16 +43,16 @@ test('双标签页版本冲突保留本地输入，显式导出、强制保存�
   await expect(page.getByRole('status')).toHaveText('已保存')
 })
 
-isolated('端口占用时报告子进程退出原因，拒绝复用已运行的服务', async ({ request }, info) => {
+isolated('Report child process failure on an occupied port and reject server reuse', async ({ request }, info) => {
   await withServer(request, info.outputPath('first'), async () => {
     const second = withServer(request, info.outputPath('second'), async () => {
-      throw new Error('误用了第一个服务的健康检查结果')
+      throw new Error('unexpectedly reused the first server health check')
     })
-    await expect(second).rejects.toThrow(/Go 服务提前退出[\s\S]*listen tcp 127\.0\.0\.1:18174/)
+    await expect(second).rejects.toThrow(/kb server exited early[\s\S]*listen tcp 127\.0\.0\.1:18174/)
   })
 })
 
-isolated('真实 Go 进程停服时失败可重试，重启两次后恢复格式和 ID', async ({ page, request, context }, info) => {
+isolated('Retry after Go server downtime and restore formatting and IDs after two restarts', async ({ page, request, context }, info) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const data = info.outputPath('snapshots')
   const id = await withServer(request, data, async () => {

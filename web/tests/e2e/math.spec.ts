@@ -6,7 +6,7 @@ const inline = 'Q_i = \\int_0^L f(y)\\phi_i(y)\\,dy'
 const block = '\\mathbf{Q} = \\mathbf{\\Phi}^{\\mathsf T} \\mathbf{W} \\mathbf{f}'
 const source = '[aria-label="LaTeX 源码"]'
 
-test('逐键闭合块级与相邻行内公式，保存后刷新保留公式和货币原文', async ({ page }) => {
+test('Complete block and adjacent inline formulas as typed and preserve formulas and currency after reload', async ({ page }) => {
   await page.goto('/')
   const editor = body(page)
   await expect(editor).toBeFocused()
@@ -24,7 +24,7 @@ test('逐键闭合块级与相邻行内公式，保存后刷新保留公式和�
   await capture(page, 'math-delimiters')
 })
 
-test('公式输入、实时预览、修改与撤销、导出、刷新、窄屏阅读', async ({ page }) => {
+test('Preview, edit, undo, export, reload, and read formulas on narrow screens', async ({ page }) => {
   const errors: Error[] = []
   page.on('pageerror', error => errors.push(error))
   await page.setViewportSize({ width: 1440, height: 840 })
@@ -100,7 +100,7 @@ test('公式输入、实时预览、修改与撤销、导出、刷新、窄屏�
   expect(errors).toEqual([])
 })
 
-test('选区转换、键盘取消、空值删除、块级空格快捷输入和退格删除', async ({ page }) => {
+test('Convert selections, cancel by keyboard, delete empty formulas, and handle block shortcuts and Backspace', async ({ page }) => {
   await page.goto('/')
   await expect(body(page)).toBeFocused()
   const field = page.locator(source)
