@@ -105,7 +105,7 @@ func respond(w http.ResponseWriter, d store.Document, err error) {
 	case errors.Is(err, store.ErrCorrupt):
 		fail(w, 500, err.Error())
 	default:
-		log.Printf("文稿读写失败 %v", err)
+		log.Printf("document I/O failed: %v", err)
 		fail(w, 500, "文稿读写失败")
 	}
 }

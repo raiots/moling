@@ -14,11 +14,11 @@ func searchHits(t *testing.T, s *Store, q string, ids ...string) []SearchHit {
 	t.Helper()
 	hits, err := s.Search(q)
 	if err != nil || hits == nil || len(hits) != len(ids) {
-		t.Fatalf("查询 %q 预期 %v，得到 %+v, %v", q, ids, hits, err)
+		t.Fatalf("query %q: want %v, got %+v, error: %v", q, ids, hits, err)
 	}
 	for i, id := range ids {
 		if hits[i].DocID != id {
-			t.Fatalf("查询 %q 预期 %v，得到 %+v", q, ids, hits)
+			t.Fatalf("query %q: want %v, got %+v", q, ids, hits)
 		}
 	}
 	return hits
@@ -38,7 +38,7 @@ func TestSearchFields(t *testing.T) {
 	} {
 		h := searchHits(t, s, tc.q, tc.id)[0]
 		if !slices.Equal(h.MatchFields, tc.fields) || strings.HasPrefix(h.Snippet, "# ") {
-			t.Errorf("%q 命中字段或摘要错误 %+v", tc.q, h)
+			t.Errorf("%q: unexpected match field or snippet: %+v", tc.q, h)
 		}
 	}
 	searchHits(t, s, "实验 反演")
@@ -49,7 +49,7 @@ func TestSearchFields(t *testing.T) {
 	searchHits(t, s, strings.Repeat("a", 256))
 	for _, q := range []string{strings.Repeat("中", 86), strings.Repeat("x", 257), "\xff"} {
 		if _, err := s.Search(q); !errors.Is(err, ErrInvalid) {
-			t.Errorf("未拒绝无效查询 %q: %v", q, err)
+			t.Errorf("expected invalid query %q to be rejected, got %v", q, err)
 		}
 	}
 }
@@ -120,6 +120,6 @@ func TestSearchCorruption(t *testing.T) {
 		t.Fatal(hits, err)
 	}
 	if string(mustRead(t, path)) != "{" {
-		t.Fatal("搜索改写了损坏文件")
+		t.Fatal("search modified a corrupt file")
 	}
 }

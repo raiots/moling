@@ -40,7 +40,7 @@ func TestRichRestart(t *testing.T) {
 	var before, after any
 	if err != nil || json.Unmarshal(doc.HumanDoc, &before) != nil || json.Unmarshal(current.HumanDoc, &after) != nil ||
 		!reflect.DeepEqual(before, after) || !reflect.DeepEqual(current.Runs, first.Runs) {
-		t.Fatal("格式、段落 ID 或固定示例变化", err)
+		t.Fatal("formatting, paragraph IDs, or fixtures changed", err)
 	}
 }
 
@@ -51,7 +51,7 @@ func TestNestedParagraphWithoutID(t *testing.T) {
 	}
 	data = strings.Replace(data, `,"attrs":{"id":"p4"}`, "", 1)
 	if _, err := parseHuman([]byte(data)); err != ErrInvalid {
-		t.Fatal("缺少顶层段落 ID", err)
+		t.Fatal("missing top-level paragraph ID", err)
 	}
 }
 
@@ -85,16 +85,16 @@ func TestMarkdownMatchesHumanDoc(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := parseHuman(data); err != nil {
-			t.Fatalf("%s 样例 Markdown 不一致: %v", id, err)
+			t.Fatalf("%s fixture Markdown mismatch: %v", id, err)
 		}
 	}
 	for _, bad := range []string{"", "# 稿件", "篡改", "**正文**"} {
 		body := strings.Replace(update, `# 稿件\n\n**正文**`, bad, 1)
 		if _, err := s.Update("sample", `"rev-1"`, []byte(body)); err != ErrInvalid {
-			t.Fatalf("错误 Markdown %q: %v", bad, err)
+			t.Fatalf("expected ErrInvalid for Markdown %q, got %v", bad, err)
 		}
 	}
 	if current, err := s.Read("sample"); err != nil || current.Revision != "rev-1" {
-		t.Fatal("错误写入改变版本", err)
+		t.Fatal("invalid write changed revision", err)
 	}
 }

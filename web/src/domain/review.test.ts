@@ -7,7 +7,7 @@ import { modes, projectAiOnly, readingMode, resolvePolishState } from './review'
 const runs = sample.runs as Run[]
 const doc = sample.humanDoc
 
-test('有效偏好优先，默认按批次选择阅读模式', () => {
+test('prefers valid reading preferences and defaults to the batch mode', () => {
   expect(modes).toEqual(['human-only', 'compare', 'ai-only'])
   expect(readingMode('unknown', draft.runs)).toBe('human-only')
   expect(readingMode(null, draft.runs)).toBe('human-only')
@@ -16,12 +16,12 @@ test('有效偏好优先，默认按批次选择阅读模式', () => {
   for (const mode of modes) expect(readingMode(mode, runs)).toBe(mode)
 })
 
-test.each(['focus-human', 'focus-ai'])('旧偏好 %s 在有无润色稿时都迁移到对照', mode => {
+test.each(['focus-human', 'focus-ai'])('migrates legacy %s to comparison mode with or without suggestions', mode => {
   expect(readingMode(mode, draft.runs)).toBe('compare')
   expect(readingMode(mode, runs)).toBe('compare')
 })
 
-test('重复原文只按 ID 关联，第三段修改独立失效并保留旧稿', () => {
+test('links duplicates by ID and marks only the edited third paragraph stale while retaining its draft', () => {
   const updated = structuredClone(doc)
   expect(resolvePolishState(doc, runs).map(g => [g.sourceId, g.status]))
     .toEqual([['p1', 'fresh'], ['p3', 'fresh']])
@@ -34,14 +34,14 @@ test('重复原文只按 ID 关联，第三段修改独立失效并保留旧稿'
   for (const output of outputs) expect(markdown).not.toContain(output.text)
 })
 
-test('只看 AI 按批次输出，与原稿顺序、缺段无关', () => {
+test('renders AI-only output in batch order regardless of missing or reordered source paragraphs', () => {
   const reversed = { ...doc, content: doc.content.toReversed() }
   expect(projectAiOnly(reversed, runs).map(o => o.id)).toEqual(['a1', 'a2'])
   expect(projectAiOnly(draft.humanDoc, draft.runs)).toEqual([])
   expect(projectAiOnly(draft.humanDoc, runs).map(o => o.status)).toEqual(['unlinked', 'unlinked'])
 })
 
-test('重复 ID、多源、缺失 ID、嵌套段落均不按文本或位置补配', () => {
+test('never falls back to text or position for ambiguous, missing, or nested sources', () => {
   const first = doc.content[0]!
   const invalid = { type: 'doc', content: [first, first, { type: 'blockquote', content: doc.content }] }
   const results = resolvePolishState(invalid, runs)
@@ -54,7 +54,7 @@ test('重复 ID、多源、缺失 ID、嵌套段落均不按文本或位置补�
   expect(resolvePolishState(doc, modified).map(g => g.status)).toEqual(['ambiguous', 'unlinked'])
 })
 
-test('同批次重复使用源 ID 待重新关联，不同批次可分别投影', () => {
+test('flags reused source IDs within a batch but allows reuse across batches', () => {
   const repeated = structuredClone(runs)
   repeated[0]!.groups[1]!.sources[0]!.id = 'p1'
   expect(projectAiOnly(doc, repeated).map(o => o.status)).toEqual(['ambiguous', 'ambiguous'])

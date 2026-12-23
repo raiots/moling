@@ -23,16 +23,16 @@ func TestDuplicateSiblingOrderPreserved(t *testing.T) {
 		path := s.path(d.DocID)
 		bad := mustRead(t, path)
 		if _, _, err := s.List(); err != ErrCorrupt {
-			t.Errorf("目录重复序号未拒绝 %v", err)
+			t.Errorf("expected duplicate sort orders to be rejected, got %v", err)
 		}
 		if _, err := s.Move(d.DocID, tag, nil, 0); err != ErrCorrupt {
-			t.Errorf("目录损坏仍允许移动 %v", err)
+			t.Errorf("expected move to fail with a corrupt catalog, got %v", err)
 		}
 		if _, err := s.Update(d.DocID, d.ETag(), []byte(update)); err != ErrCorrupt {
-			t.Errorf("目录损坏仍允许写入 %v", err)
+			t.Errorf("expected write to fail with a corrupt catalog, got %v", err)
 		}
 		if !bytes.Equal(mustRead(t, path), bad) {
-			t.Fatal("重复序号文稿被覆盖")
+			t.Fatal("document with duplicate sort order was overwritten")
 		}
 	}
 }
@@ -52,7 +52,7 @@ func TestRestoreMissingSeedWithOccupiedOrder(t *testing.T) {
 		}
 		treeTag(t, s)
 		if !bytes.Equal(mustRead(t, s.path("sensor-grid")), first) {
-			t.Fatal("补回样例改写了已有文稿")
+			t.Fatal("restoring missing fixtures modified an existing document")
 		}
 	}
 }
@@ -126,6 +126,6 @@ func TestResetDemo(t *testing.T) {
 		t.Fatal(err)
 	}
 	if reset() == nil || !bytes.Equal(mustRead(t, next.path("draft")), mustRead(t, filepath.Join(s.fixtures, "draft.json"))) {
-		t.Fatal("允许重置符号链接目录")
+		t.Fatal("reset accepted a symlinked directory")
 	}
 }

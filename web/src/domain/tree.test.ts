@@ -17,7 +17,7 @@ const docs: Summary[] = [
   { ...root, docId: 'first', title: '另页', sortOrder: 0 },
 ]
 
-test('按同级顺序构树，随记与提案独立于目录', () => {
+test('builds the tree in sibling order and excludes memos and proposals', () => {
   const tree = buildTree(docs)
   expect(tree.map(node => node.docId)).toEqual(['first', 'sample'])
   expect(tree[1]!.children.map(node => node.docId)).toEqual(['child', 'second'])
@@ -27,7 +27,7 @@ test('按同级顺序构树，随记与提案独立于目录', () => {
   expect(docBreadcrumb(docs, 'first')).toEqual([])
 })
 
-test('拒绝非页面、成环与子树超深，列出可选父页面', () => {
+test('lists eligible parents and rejects non-pages, cycles, and excessive subtree depth', () => {
   expect(nodeDepth(docs, null)).toBe(0)
   expect(nodeDepth(docs, 'leaf')).toBe(3)
   expect(subtreeHeight(docs, 'child')).toBe(2)
@@ -46,7 +46,7 @@ test('拒绝非页面、成环与子树超深，列出可选父页面', () => {
   expect(validMoveTargets(docs, 'first').map(t => t.id)).toEqual([null, 'sample', 'child', 'second'])
 })
 
-test('插入位置按移除源节点后的顺序计算，边缘插入与中部挂载各自校验', () => {
+test('computes insertion after source removal and validates edge and center drops separately', () => {
   expect(dropPosition(docs, 'child', 'second', 'after')).toEqual({ parentId: 'sample', index: 1 })
   expect(dropPosition(docs, 'child', 'second', 'inside')).toBeNull()
   expect(dropPosition(docs, 'second', 'child', 'before')).toEqual({ parentId: 'sample', index: 0 })

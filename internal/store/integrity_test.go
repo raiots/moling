@@ -82,7 +82,7 @@ func TestRecoverInterruptedApproval(t *testing.T) {
 	}
 	log := mustRead(t, s.logPath())
 	if !bytes.HasPrefix(log, existing) {
-		t.Fatal("旧事件被改写")
+		t.Fatal("existing event was modified")
 	}
 	undo := undoBatch{Before: map[string][]byte{id: before}, Offset: int64(len(existing)), Append: log[len(existing):]}
 	data, err := json.Marshal(undo)
@@ -100,7 +100,7 @@ func TestRecoverInterruptedApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(mustRead(t, next.path(id)), before) || !bytes.Equal(mustRead(t, next.logPath()), existing) {
-		t.Fatal("中断审批未完整回滚")
+		t.Fatal("interrupted approval was not fully rolled back")
 	}
 	if _, err := os.Lstat(next.journal()); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
@@ -146,7 +146,7 @@ func TestRejectIncompleteLogAndChooseParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(mustRead(t, s.logPath())) != "{" || treeTag(t, s) != initial {
-		t.Fatal("损坏日志被写入或目录发生变化")
+		t.Fatal("corrupt log or catalog was modified")
 	}
 	if err := os.Remove(s.logPath()); err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestRecoverInterruptedSubtreeArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(mustRead(t, next.logPath())) != 0 {
-		t.Fatal("中断归档的日志未回滚")
+		t.Fatal("log was not rolled back after interrupted archive")
 	}
 	for _, id := range ids {
 		if !bytes.Equal(mustRead(t, next.path(id)), before[id]) {

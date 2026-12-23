@@ -5,7 +5,7 @@ import UniqueID from '@tiptap/extension-unique-id'
 import sample from '../../../fixtures/sample.json'
 import { canonicalParagraph, paragraphDigest, paragraphDigestSync } from './digest'
 
-test('样例能由 StarterKit 与 UniqueID 恢复，重复原文独立关联', async () => {
+test('restores fixtures with StarterKit and UniqueID and links duplicate paragraphs independently', async () => {
   const schema = getSchema([StarterKit, UniqueID.configure({ types: ['paragraph'] })])
   const doc = schema.nodeFromJSON(sample.humanDoc)
   doc.check()
@@ -25,7 +25,7 @@ test('样例能由 StarterKit 与 UniqueID 恢复，重复原文独立关联', a
   }
 })
 
-test('格式和空白改变摘要，界面属性和标记顺序不影响摘要', () => {
+test('hashes formatting and whitespace but ignores UI attributes and mark order', () => {
   const paragraph = (text: string, marks: string[]) => ({
     type: 'paragraph', content: [{ type: 'text', text, marks: marks.map(type => ({ type })) }],
   })
@@ -38,7 +38,7 @@ test('格式和空白改变摘要，界面属性和标记顺序不影响摘要',
     .toBe(canonicalParagraph(paragraph('正文', ['italic', 'bold'])))
 })
 
-test('链接、硬换行和特殊字符与 Go 摘要一致', async () => {
+test('matches Go digests for links, hard breaks, and special characters', async () => {
   const digest = await paragraphDigest({
     type: 'paragraph',
     content: [
@@ -52,7 +52,7 @@ test('链接、硬换行和特殊字符与 Go 摘要一致', async () => {
   expect(digest).toBe('sha256:6f67b45bcf4b9f6bb148ac24926cf860aa28af48e7ad0d5aa69e69392a73cdb3')
 })
 
-test('同步摘要与 Web Crypto 的 UTF-8 结果一致', async () => {
+test('matches Web Crypto UTF-8 digests synchronously', async () => {
   for (const text of ['A', '　 <载荷>&\u2028\u2029', 'e\u0301', '✈️'.repeat(1000)]) {
     const paragraph = { type: 'paragraph', content: [
       { type: 'text', text, marks: [{ type: 'bold' }, { type: 'link', attrs: { href: '/a?b=1&c=2' } }] },
@@ -62,7 +62,7 @@ test('同步摘要与 Web Crypto 的 UTF-8 结果一致', async () => {
   }
 })
 
-test('来源变化拆分文本时保留与 Go 一致的格式摘要', async () => {
+test('matches Go formatting digests across text splits caused by paste provenance', async () => {
   const marks = [{ type: 'link', attrs: { href: '/a?b=1&c=2' } }, { type: 'bold' }]
   const paragraph = { type: 'paragraph', content: [
     { type: 'text', text: '<机', marks },

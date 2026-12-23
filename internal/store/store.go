@@ -29,7 +29,7 @@ func New(data, fixtures string) (*Store, error) {
 		return nil, err
 	}
 	if !src.IsDir() || !dst.IsDir() || os.SameFile(src, dst) {
-		return nil, errors.New("演示数据目录与固定样例目录须为两个独立目录")
+		return nil, errors.New("data and fixtures directories must be separate")
 	}
 	s := &Store{data: data, fixtures: fixtures}
 	if err := s.recoverBatch(); err != nil {

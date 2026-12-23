@@ -14,7 +14,7 @@ beforeEach(() => {
 })
 afterEach(() => editor.destroy())
 
-test('外部纯文本单独撤销，前后人工输入不继承来源', () => {
+test('undoes external text paste separately and keeps adjacent typing unmarked', () => {
   editor.commands.insertContent('前')
   const before = editor.getJSON()
   editor.view.pasteText('外部', event())
@@ -30,7 +30,7 @@ test('外部纯文本单独撤销，前后人工输入不继承来源', () => {
   expect(origins()).toEqual([])
 })
 
-test('清洗外部 HTML，标记嵌套正文，跳过行内代码和代码块', () => {
+test('sanitizes external HTML and marks nested text except inline code and code blocks', () => {
   editor.view.pasteHTML('<p data-moling-copy="fake"><script>bad()</script><b onclick="bad()">粗体</b>' +
     '<a href="java&#x73;cript:bad()">链接</a><code>行内</code></p>' +
     '<blockquote><p>引用</p></blockquote><pre><code>代码块</code></pre><p>结束</p>', event())
@@ -42,7 +42,7 @@ test('清洗外部 HTML，标记嵌套正文，跳过行内代码和代码块', 
   expect(origins()).toEqual([])
 })
 
-test('内部复制保留原有来源，同一片段跨编辑器粘贴重新标记', () => {
+test('preserves provenance within one editor and marks content pasted across editors', () => {
   editor.commands.insertContent('自写')
   editor.view.pasteText('粘贴', event())
   editor.commands.selectAll()
@@ -56,7 +56,7 @@ test('内部复制保留原有来源，同一片段跨编辑器粘贴重新标�
   expect(origins()).toEqual(['自写粘贴'])
 })
 
-test('代码块中粘贴纯文本不生成来源标记', () => {
+test('skips provenance marks for plain text pasted into code blocks', () => {
   editor.commands.setCodeBlock()
   editor.view.pasteText('const x = 1', event())
   expect(editor.view.dom.querySelector('pre')?.textContent).toBe('const x = 1')

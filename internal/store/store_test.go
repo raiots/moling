@@ -46,7 +46,7 @@ func TestAtomicSaveAndRestart(t *testing.T) {
 	original := mustRead(t, fixture)
 	first, err := s.Read("sample")
 	if err != nil || !bytes.Equal(original, mustRead(t, path)) {
-		t.Fatal("初始化失败", err)
+		t.Fatal("initialization failed", err)
 	}
 	old, err := os.Stat(path)
 	if err != nil {
@@ -58,11 +58,11 @@ func TestAtomicSaveAndRestart(t *testing.T) {
 	}
 	current, err := os.Stat(path)
 	if err != nil || os.SameFile(old, current) {
-		t.Fatal("文件未替换", err)
+		t.Fatal("file was not replaced", err)
 	}
 	entries, err := os.ReadDir(s.data)
 	if err != nil || len(entries) != 1 {
-		t.Fatal("临时文件残留", err)
+		t.Fatal("temporary files remain", err)
 	}
 	reopened, err := New(s.data, s.fixtures)
 	if err != nil {
@@ -70,10 +70,10 @@ func TestAtomicSaveAndRestart(t *testing.T) {
 	}
 	doc, err := reopened.Read("sample")
 	if err != nil || !reflect.DeepEqual(doc, saved) || !reflect.DeepEqual(doc.Runs, first.Runs) {
-		t.Fatal("快照恢复失败", err)
+		t.Fatal("failed to restore snapshot", err)
 	}
 	if !bytes.Equal(original, mustRead(t, fixture)) {
-		t.Fatal("固定样例被修改")
+		t.Fatal("fixture was modified")
 	}
 }
 
@@ -85,7 +85,7 @@ func TestConcurrentUpdates(t *testing.T) {
 		wg.Go(func() {
 			doc, err := s.Update("draft", `"rev-1"`, []byte(update))
 			if doc.Revision != "rev-2" {
-				t.Errorf("版本 %q", doc.Revision)
+				t.Errorf("unexpected revision %q", doc.Revision)
 			}
 			results <- err
 		})
@@ -101,7 +101,7 @@ func TestConcurrentUpdates(t *testing.T) {
 		}
 	}
 	if successes != 1 {
-		t.Fatalf("写入次数 %d", successes)
+		t.Fatalf("unexpected number of successful writes: %d", successes)
 	}
 }
 
@@ -118,13 +118,13 @@ func TestPreserveCorruption(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := s.Read("sample"); err != ErrCorrupt {
-			t.Errorf("读取损坏样例 %d: %v", i, err)
+			t.Errorf("reading corrupt fixture %d: %v", i, err)
 		}
 		if _, err := s.Update("sample", `"rev-1"`, []byte(update)); err != ErrCorrupt {
-			t.Errorf("写入损坏样例 %d: %v", i, err)
+			t.Errorf("writing corrupt fixture %d: %v", i, err)
 		}
 		if string(mustRead(t, path)) != data {
-			t.Fatalf("损坏文件被覆盖 %d", i)
+			t.Fatalf("corrupt file %d was overwritten", i)
 		}
 	}
 }
@@ -144,7 +144,7 @@ func TestPathIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := New(link, s.fixtures); err == nil {
-		t.Fatal("目录指向样例")
+		t.Fatal("accepted data directory pointing to fixtures")
 	}
 	if err := os.Symlink(filepath.Join(s.fixtures, "draft.json"), filepath.Join(s.data, "draft.json")); err != nil {
 		t.Fatal(err)

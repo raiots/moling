@@ -37,7 +37,7 @@ function ids() {
   return all
 }
 
-test('拆段与并段后撤销、重做均保留原 ID', () => {
+test('preserves paragraph IDs through undo and redo of splits and merges', () => {
   editor.commands.setTextSelection(6)
   editor.commands.splitBlock()
   const split = ids()
@@ -58,7 +58,7 @@ test('拆段与并段后撤销、重做均保留原 ID', () => {
   expect(ids()).toEqual(['p1', 'p2', 'p3'])
 })
 
-test('事务移动重复段落不按文本重配，撤销恢复旧顺序', () => {
+test('moves duplicate paragraphs by ID and restores order on undo', () => {
   const { tr, doc } = editor.state
   const first = doc.firstChild!
   tr.delete(0, first.nodeSize)
@@ -70,7 +70,7 @@ test('事务移动重复段落不按文本重配，撤销恢复旧顺序', () =>
   expect(ids()).toEqual(['p1', 'p2', 'p3'])
 })
 
-test('重复段落粘贴生成新 ID，过滤脚本、事件与危险协议', () => {
+test('assigns new IDs to pasted duplicates and filters scripts, event handlers, and unsafe schemes', () => {
   const html = '<p data-id="p1" onclick="x()"><script>bad()</script><b>重复</b></p>' +
     '<p data-id="p1"><a href="jav&#x61;script:x()">重复</a><img src="x" onerror="x()"></p>' +
     '<p><a href="https://example.org/">正常</a></p>'
@@ -85,7 +85,7 @@ test('重复段落粘贴生成新 ID，过滤脚本、事件与危险协议', ()
   expect(ids()).toEqual(['p1', 'p2', 'p3'])
 })
 
-test('三种模式仅更新视图，保持版本、正文、选区、撤销和重做记录', () => {
+test('preserves revision, content, selection, and history across all three view modes', () => {
   let revisions = 0
   editor.on('update', () => { revisions++ })
   editor.commands.setTextSelection(5)
@@ -111,7 +111,7 @@ test('三种模式仅更新视图，保持版本、正文、选区、撤销和�
   expect(pairs()).toEqual(original)
 })
 
-test('收起期间润色立即隐藏并退出交互，清理后保持正文与撤销记录', () => {
+test('hides and disables suggestions immediately on collapse and preserves text and history after cleanup', () => {
   editor.commands.insertContent('测试')
   const { doc, selection } = editor.state
   const depth = undoDepth(editor.state)

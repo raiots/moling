@@ -43,7 +43,7 @@ func TestApprovalLogIntegrity(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !bytes.Equal(mustRead(t, s.logPath()), log) || !bytes.Equal(mustRead(t, path), before) {
-				t.Fatal("损坏日志或提案被改写")
+				t.Fatal("corrupt log or proposal was modified")
 			}
 		})
 	}

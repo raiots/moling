@@ -28,7 +28,7 @@ func TestMathRestart(t *testing.T) {
 	current, err := next.Read("draft")
 	if err != nil || current.HumanMarkdown != d.HumanMarkdown ||
 		!reflect.DeepEqual(doc, current.validatedDoc()) {
-		t.Fatal("公式恢复失败", err)
+		t.Fatal("failed to restore math", err)
 	}
 }
 
@@ -47,7 +47,7 @@ func TestRejectInvalidMath(t *testing.T) {
 	}
 	for _, value := range []string{"", " ", strings.Repeat("a", 16385)} {
 		if _, err := parseHuman([]byte(strings.ReplaceAll(mathDoc, "a^2 + b^2", value))); err != ErrInvalid {
-			t.Fatal("公式长度校验", err)
+			t.Fatal("expected ErrInvalid for invalid formula length, got", err)
 		}
 	}
 }

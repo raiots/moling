@@ -43,7 +43,7 @@ func TestArchiveSubtree(t *testing.T) {
 				s.request(t, "POST", target, tag, "", 412)
 			}
 			if got, _ := s.request(t, "GET", docs, "", "", 200); got != before {
-				t.Fatal("冲突后目录发生变化")
+				t.Fatal("catalog changed after conflict")
 			}
 			s.request(t, "POST", target, h.Get("ETag"), "", 200)
 			after, h2 := s.request(t, "GET", docs, "", "", 200)
@@ -114,15 +114,15 @@ func TestArchiveAfterChildCreated(t *testing.T) {
 		t.Fatal(old, current, original)
 	}
 	if got, h := s.request(t, "GET", sample, "", "", 200); got != root || h.Get("ETag") != v1 {
-		t.Fatal("新建子页改变了根页面")
+		t.Fatal("creating a child changed the root page")
 	}
 	for _, tag := range []string{original.Get("ETag"), old.Get("ETag")} {
 		s.request(t, "POST", sample+"/archive", tag, "", 412)
 		if got, h := s.request(t, "GET", docs, "", "", 200); got != before || h.Get("ETag") != current.Get("ETag") {
-			t.Fatal("归档冲突改变了目录", tag)
+			t.Fatal("archive conflict changed the catalog", tag)
 		}
 		if got, _ := s.request(t, "GET", docs+"/"+child.DocID, "", "", 200); got != data {
-			t.Fatal("归档冲突改变了新子页", tag)
+			t.Fatal("archive conflict changed the new child page", tag)
 		}
 	}
 }
@@ -138,7 +138,7 @@ func TestArchiveBoundariesAndReferences(t *testing.T) {
 	before, _ := s.request(t, "GET", docs, "", "", 200)
 	s.request(t, "DELETE", sample, v1, "", 405)
 	if after, _ := s.request(t, "GET", docs, "", "", 200); before != after {
-		t.Fatal("不支持的请求改变了目录")
+		t.Fatal("unsupported request changed the catalog")
 	}
 	s.request(t, "POST", docs+"/%2e%2e%2fsample/archive", v1, "", 400)
 	s.request(t, "POST", docs+"/missing/archive", v1, "", 404)

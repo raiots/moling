@@ -9,7 +9,7 @@ for file in AGENTS.md cmd/kb/main.go \
   testdata/compat/v1-m1a/{draft,sample,wing-modes,sensor-grid,memo-1,memo-2,ai-inbox-1}.json \
   testdata/compat/v1-m1a/{.seeded,approvals.jsonl}; do
   if [[ ! -f $file || ! -s $file ]]; then
-    printf '%s:1: 必需文件缺失或为空\n' "$file" >&2
+    printf '%s:1: required file is missing or empty\n' "$file" >&2
     failed=1
   fi
 done
@@ -29,19 +29,19 @@ function violation(line, message) {
 function token(word,    packageName) {
   if (domain) {
     if (word == "window" || word == "document")
-      violation(FNR, "domain 不得引用 " word)
+      violation(FNR, "domain must not reference " word)
     if (prev == "from" || prev == "import" || (prev == "(" && (prev2 == "import" || prev2 == "require"))) {
       packageName = substr(word, 2, length(word)-2)
       if (packageName ~ /^react(-dom)?(\/|$)/)
-        violation(FNR, "domain 不得引入 " packageName)
+        violation(FNR, "domain must not import " packageName)
     }
   }
   if (word == "(" && prev ~ /^(alert|confirm|prompt)$/ && prev2 == "." && prev3 == "window")
-    violation(FNR, "禁止调用 window." prev)
+    violation(FNR, "forbidden call to window." prev)
   if (word == "dangerouslySetInnerHTML")
-    violation(FNR, "禁止使用 dangerouslySetInnerHTML")
+    violation(FNR, "dangerouslySetInnerHTML is forbidden")
   if (word == "select" && prev == "<")
-    violation(FNR, "原生 select 请改用项目菜单组件")
+    violation(FNR, "use the project menu component instead of a native select")
 }
 function scan(line,    word, code) {
   while (length(line)) {
@@ -62,7 +62,7 @@ function scan(line,    word, code) {
     if (ts) token(word)
     if (css && prev == "#" && length(word) == 6 && word ~ /^[[:xdigit:]]+$/ &&
         !(prev2 == "(" && prev3 == "url") && line !~ /^[[:space:]]*\{/)
-      violation(FNR, "CSS Modules 请使用设计令牌，禁止六位十六进制颜色")
+      violation(FNR, "use design tokens instead of six-digit hex colors in CSS Modules")
     prev3 = prev2
     prev2 = prev
     prev = word
@@ -80,10 +80,10 @@ FNR == 1 {
   main = FILENAME == "cmd/kb/main.go"
 }
 FILENAME == "AGENTS.md" {
-  if (FNR == 201) violation(FNR, "AGENTS.md 超过 200 行")
+  if (FNR == 201) violation(FNR, "AGENTS.md exceeds 200 lines")
   next
 }
-NF && ++count == 501 { violation(FNR, "生产源码超过 500 个非空行") }
+NF && ++count == 501 { violation(FNR, "production source exceeds 500 nonblank lines") }
 ts || css || main {
   code = scan($0)
   if (main && code == "funcmain(){") mainLine = FNR
@@ -91,7 +91,7 @@ ts || css || main {
 }
 END {
   if (!checked) {
-    printf "cmd/kb/main.go:%d: main 必须调用 validateListenAddr(addr) 并检查错误\n", mainLine ? mainLine : 1
+    printf "cmd/kb/main.go:%d: main must call validateListenAddr(addr) and check the error\n", mainLine ? mainLine : 1
     failed = 1
   }
   exit failed
@@ -116,4 +116,4 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 if (( failed )); then exit 1; fi
-printf '架构、样式、监听地址、提交规范及兼容性基线检查通过。\n'
+printf 'Architecture, style, listen address, commit message, and compatibility baseline checks passed.\n'

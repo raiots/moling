@@ -95,7 +95,7 @@ func TestSnapshot(t *testing.T) {
 	}
 	current, _ := s.request(t, "GET", sample, "", "", 200)
 	if current != data {
-		t.Fatal("冲突写入改变快照")
+		t.Fatal("conflicting write changed snapshot")
 	}
 	_, h = s.request(t, "PUT", human, v2, payload, 200)
 	if h.Get("ETag") != `"rev-3"` {

@@ -23,17 +23,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-      - name: 安装锁定版本的 pnpm 与前端依赖
+      - name: Install pinned pnpm and frontend dependencies
         working-directory: web
         run: |
           npm install --global "$(node -p "require('./package.json').packageManager")"
           pnpm install --frozen-lockfile
-      - name: 安装 Chromium 和中文字体
+      - name: Install Chromium and Chinese fonts
         working-directory: web
         run: |
           pnpm exec playwright install --with-deps chromium --only-shell
           sudo apt-get install -y fonts-noto-cjk
-      - name: 执行完整检查，手动触发时追加发布演练
+      - name: Run CI and include release checks on manual runs
         env:
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_ARGS: --reporter=line,html --trace=retain-on-failure
@@ -44,7 +44,7 @@ jobs:
             make ci
           fi
           test -s web/playwright-report/index.html
-      - name: 上传失败报告、跟踪与截图
+      - name: Upload failure reports, traces, and screenshots
         if: failure()
         uses: actions/upload-artifact@v4
         with:

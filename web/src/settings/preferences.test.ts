@@ -10,12 +10,12 @@ afterEach(() => {
   delete root.dataset.theme
 })
 
-it('首次读取跟随系统，不写入浏览器偏好', () => {
+it('follows the system theme on first read without writing preferences', () => {
   expect(readPreferences()).toEqual({ theme: 'system' })
   expect(localStorage.getItem('theme')).toBeNull()
 })
 
-it('非法主题回退至系统主题，忽略旧版聚焦效果', () => {
+it('falls back to the system theme for invalid values and ignores legacy focus effects', () => {
   localStorage.setItem('theme', 'auto')
   localStorage.setItem('focusEffect', 'dim')
   root.dataset.theme = 'dark'
@@ -25,13 +25,13 @@ it('非法主题回退至系统主题，忽略旧版聚焦效果', () => {
   expect(root.hasAttribute('data-focus-effect')).toBe(false)
 })
 
-it('恢复已有主题', () => {
+it('restores the saved theme', () => {
   localStorage.setItem('theme', 'dark')
   applyPreferences()
   expect(root.dataset.theme).toBe('dark')
 })
 
-it('切换主题立即生效，跟随系统时移除主题属性', () => {
+it('applies theme changes immediately and removes the theme attribute in system mode', () => {
   for (const theme of ['dark', 'light', 'system'] as const) {
     setTheme(theme)
     expect(localStorage.getItem('theme')).toBe(theme)

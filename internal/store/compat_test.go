@@ -49,7 +49,7 @@ func copyCompat(t *testing.T, version string) string {
 		}
 	}
 	if fmt.Sprintf("%x", sum.Sum(nil)) != compatVersions[version] {
-		t.Fatalf("%s 冻结基线已变更，请核对历史文件", version)
+		t.Fatalf("%s frozen baseline changed, check historical files", version)
 	}
 	return dir
 }
@@ -111,7 +111,7 @@ func checkCompatFields(t *testing.T, id string, got, want map[string]any) {
 	t.Helper()
 	for key, value := range want {
 		if actual, ok := got[key]; !ok || !reflect.DeepEqual(actual, value) {
-			t.Fatalf("%s.%s 得到 %v，期望 %v", id, key, actual, value)
+			t.Fatalf("%s.%s got %v, want %v", id, key, actual, value)
 		}
 	}
 }
@@ -120,19 +120,19 @@ func (want compatDocs) check(t *testing.T, s *Store) {
 	t.Helper()
 	list, _, err := s.List()
 	if err != nil || len(list) != len(want) {
-		t.Fatalf("目录读取到 %d 份快照，期望 %d 份，错误 %v", len(list), len(want), err)
+		t.Fatalf("catalog returned %d snapshots, want %d, error: %v", len(list), len(want), err)
 	}
 	seen := map[string]bool{}
 	for _, item := range list {
 		id := item.DocID
 		if seen[id] || want[id] == nil {
-			t.Fatal("目录出现重复或未知 ID", id)
+			t.Fatal("duplicate or unknown catalog ID", id)
 		}
 		seen[id] = true
 		got := getDoc(t, s, id)
 		checkCompatFields(t, id, compatJSON(t, compatMarshal(t, got)), want[id])
 		if !reflect.DeepEqual(item.Metadata, got.Metadata) || item.Revision != got.Revision {
-			t.Fatal("目录与快照不一致", id)
+			t.Fatal("catalog does not match snapshot", id)
 		}
 	}
 	treeTag(t, s)
@@ -151,7 +151,7 @@ func (want compatDocs) revised(t *testing.T, d Document, err error) {
 	fields["revision"] = fmt.Sprintf("rev-%d", n+1)
 	got := compatJSON(t, compatMarshal(t, d))
 	if d.UpdatedAt.IsZero() || got["updatedAt"] == fields["updatedAt"] {
-		t.Fatal("修订时间未更新", d.DocID)
+		t.Fatal("revision timestamp was not updated", d.DocID)
 	}
 	fields["updatedAt"] = got["updatedAt"]
 	checkCompatFields(t, d.DocID, got, fields)
@@ -167,7 +167,7 @@ func TestCompatUpgrade(t *testing.T) {
 			want.check(t, s)
 			for name, data := range before {
 				if !bytes.Equal(data, mustRead(t, filepath.Join(dir, name))) {
-					t.Fatal("初次读取改写了历史数据", name)
+					t.Fatal("initial read modified historical data", name)
 				}
 			}
 
@@ -183,7 +183,7 @@ func TestCompatUpgrade(t *testing.T) {
 			human.HumanDoc = bytes.Replace(human.HumanDoc, []byte("我把"), []byte("复核后，我把"), 1)
 			human.HumanMarkdown = strings.Replace(human.HumanMarkdown, "我把", "复核后，我把", 1)
 			if human.HumanMarkdown == sample.HumanMarkdown {
-				t.Fatal("人工编辑没有改变第二段")
+				t.Fatal("manual edit left the second paragraph unchanged")
 			}
 			want["sample"]["humanDoc"] = compatJSON(t, human.HumanDoc)
 			want["sample"]["humanMarkdown"] = human.HumanMarkdown
@@ -214,7 +214,7 @@ func TestCompatUpgrade(t *testing.T) {
 			log := mustRead(t, next.logPath())
 			appended, ok := bytes.CutPrefix(log, before["approvals.jsonl"])
 			if !ok || bytes.Count(appended, []byte{'\n'}) != 1 || !bytes.HasSuffix(appended, []byte{'\n'}) {
-				t.Fatalf("审批历史被改写或新增记录数量异常 %s", log)
+				t.Fatalf("approval history changed or unexpected number of entries appended: %s", log)
 			}
 			checkCompatFields(t, "approvals.jsonl", compatJSON(t, appended), map[string]any{
 				"action": "approve", "docId": id, "revision": approved.Revision,
@@ -245,7 +245,7 @@ func TestCompatCorruption(t *testing.T) {
 				if err == nil {
 					if tc.name == "sample.json" {
 						if _, err := next.Read("sample"); !errors.Is(err, ErrCorrupt) {
-							t.Fatal("读取损坏文稿", err)
+							t.Fatal("expected ErrCorrupt when reading damaged document, got", err)
 						}
 						_, err = next.Update("sample", sample.ETag(), []byte(update))
 					} else {
@@ -253,10 +253,10 @@ func TestCompatCorruption(t *testing.T) {
 					}
 				}
 				if !errors.Is(err, ErrCorrupt) {
-					t.Fatal("未拦截损坏数据", err)
+					t.Fatal("expected corrupt data to be rejected, got", err)
 				}
 				if !reflect.DeepEqual(files, compatFiles(t, dir)) {
-					t.Fatal("损坏文件或同目录数据被改写")
+					t.Fatal("corrupt file or neighboring data was modified")
 				}
 			})
 		}

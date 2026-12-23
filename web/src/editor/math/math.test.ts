@@ -24,7 +24,7 @@ function typeKeys(text: string) {
   for (const key of text) type(key)
 }
 
-test('逐键闭合整段块级公式，光标移至尾段，撤销恢复源码', () => {
+test('converts a typed block formula, moves the cursor to the trailing paragraph, and restores source on undo', () => {
   typeKeys('$$x^2$')
   expect(editor.state.doc.textContent).toBe('$$x^2$')
   type('$')
@@ -35,14 +35,14 @@ test('逐键闭合整段块级公式，光标移至尾段，撤销恢复源码',
   expect(editor.state.doc.textContent).toBe('$$x^2$$')
 })
 
-test('闭合定界符仅替换完整段落，保留光标后的文字', () => {
+test('converts only complete paragraphs and preserves text after the cursor', () => {
   type('后文')
   editor.commands.setTextSelection(1)
   typeKeys('$$x$$')
   expect(editor.state.doc.textContent).toBe('$$x$$后文')
 })
 
-test('块级公式按 UTF-8 字节校验整段源码，不截断超限输入', () => {
+test('checks block formula size in UTF-8 bytes without truncating oversized input', () => {
   const latex = 'a' + ' '.repeat(16382) + 'b'
   type('$$' + latex + '$')
   type('$')
@@ -52,7 +52,7 @@ test('块级公式按 UTF-8 字节校验整段源码，不截断超限输入', (
   expect(editor.state.doc.lastChild!.textContent).toBe('$$' + latex + 'c$$')
 })
 
-test('逐键输入相邻行内公式，两个公式独立渲染', () => {
+test('renders adjacent inline formulas independently as they are typed', () => {
   typeKeys('$x$$y$')
   expect(editor.getJSON().content![0]!.content).toEqual([
     { type: 'inlineMath', attrs: { latex: 'x' } },
@@ -61,13 +61,13 @@ test('逐键输入相邻行内公式，两个公式独立渲染', () => {
   expect(editor.view.dom.querySelectorAll('[data-math="inlineMath"] .katex')).toHaveLength(2)
 })
 
-test.each(['$100', '\\$x$', '前缀$$x$$', '$$$$'])('逐键输入 %s 保留原文', text => {
+test.each(['$100', '\\$x$', '前缀$$x$$', '$$$$'])('preserves %s as typed', text => {
   typeKeys(text)
   expect(editor.state.doc.textContent).toBe(text)
   expect(editor.view.dom.querySelector('[data-math]')).toBeNull()
 })
 
-test('双美元符号加空格打开独立编辑区，空草稿不进入快照', () => {
+test('opens a separate editor after two dollar signs and a space and omits empty drafts from snapshots', () => {
   typeKeys('$$ ')
   expect(editor.view.dom.querySelector('textarea')?.value).toBe('')
   expect(editor.state.doc.textContent).toBe('$$')
@@ -75,7 +75,7 @@ test('双美元符号加空格打开独立编辑区，空草稿不进入快照',
   editor.state.doc.check()
 })
 
-test.each(['inlineMath', 'blockMath'])('%s 的 LaTeX 属性必填且按 UTF-8 字节限制长度', type => {
+test.each(['inlineMath', 'blockMath'])('requires LaTeX for %s and enforces its UTF-8 byte limit', type => {
   const check = (latex: unknown) => {
     const formula = { type, attrs: latex === undefined ? {} : { latex } }
     const node = type === 'blockMath' ? formula : { type: 'paragraph', content: [formula] }
@@ -88,7 +88,7 @@ test.each(['inlineMath', 'blockMath'])('%s 的 LaTeX 属性必填且按 UTF-8 �
   }
 })
 
-test('解析 HTML 时仅使用已校验的 data-latex，忽略同名的原生属性', () => {
+test('parses only validated data-latex and ignores the native latex attribute', () => {
   editor.commands.setContent('<p><span data-math="inlineMath" data-latex="x" latex="123"></span></p>' +
     '<div data-math="blockMath" data-latex="y" latex=" "></div>')
   editor.state.doc.check()
@@ -99,7 +99,7 @@ test('解析 HTML 时仅使用已校验的 data-latex，忽略同名的原生属
   expect(editor.view.dom.querySelector('[data-math]')).toBeNull()
 })
 
-test('与 Go 的公式摘要和 Markdown 相同', () => {
+test('matches Go formula digests and Markdown', () => {
   const paragraph = { type: 'paragraph', content: [
     { type: 'text', text: '已知' }, { type: 'inlineMath', attrs: { latex: 'Q_i = \\int f(y)\\,dy' } }, { type: 'hardBreak' },
   ] }
@@ -110,7 +110,7 @@ test('与 Go 的公式摘要和 Markdown 相同', () => {
     .toBe('已知$Q_i = \\int f(y)\\,dy$  \n\n\n$$\na^2 + b^2\n$$')
 })
 
-test('闭合后转为公式，撤销恢复源码，跳过货币与首尾空格', () => {
+test('converts closed formulas, restores source on undo, and skips currency and padded input', () => {
   type('价格 $100，$ x $ ')
   expect(editor.view.dom.querySelector('.katex')).toBeNull()
   type('$E=mc^2')
@@ -120,7 +120,7 @@ test('闭合后转为公式，撤销恢复源码，跳过货币与首尾空格',
   expect(editor.state.doc.textContent).toBe('价格 $100，$ x $ $E=mc^2$')
 })
 
-test('选区转换与编辑独立撤销，跨公式加粗不在节点上附加标记', () => {
+test('undoes selection conversion and edits independently and keeps bold marks off formulas', () => {
   type('A=x')
   editor.commands.setTextSelection({ from: 3, to: 4 })
   convertSelection(editor)
@@ -141,7 +141,7 @@ test('选区转换与编辑独立撤销，跨公式加粗不在节点上附加�
   expect(editor.getJSON().content![0]!.content![1]!.marks).toBeUndefined()
 })
 
-test('外部 HTML 不能导入公式节点，KaTeX 禁止链接、图片和 HTML 扩展，错误保留源码', () => {
+test('blocks external formula imports and unsafe KaTeX extensions and keeps source on error', () => {
   editor.view.pasteHTML('<span data-math="inlineMath" data-latex="x">$x$</span><script>bad()</script>', new Event('paste') as ClipboardEvent)
   expect(editor.state.doc.textContent).toBe('$x$')
   expect(editor.view.dom.querySelector('[data-math],script')).toBeNull()

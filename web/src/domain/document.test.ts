@@ -4,7 +4,7 @@ import { directoryPages, editableDoc, humanFields, type Summary } from './docume
 import { isSafeHref } from './links'
 import { humanMarkdown } from './markdown'
 
-test('保存与导出只从当前人工字段派生', () => {
+test('derives saves and exports only from current human edits', () => {
   const fields = humanFields(sample)
   expect(Object.keys(fields)).toEqual(['schemaVersion', 'title', 'humanDoc', 'humanMarkdown'])
   expect(fields.humanMarkdown).toBe(sample.humanMarkdown)
@@ -13,7 +13,7 @@ test('保存与导出只从当前人工字段派生', () => {
   expect(editableDoc(normalized, 'next')).toBe(normalized)
 })
 
-test('富文本导出保留格式和嵌套结构', () => {
+test('preserves formatting and nesting in rich text exports', () => {
   const text = (text: string, ...marks: string[]) => ({ type: 'text', text, marks: marks.map(type => ({ type })) })
   const p = { type: 'paragraph', content: [text('正文')] }
   const markdown = humanMarkdown('标题', { type: 'doc', content: [
@@ -36,7 +36,7 @@ test('富文本导出保留格式和嵌套结构', () => {
   ].join('\n\n'))
 })
 
-test('拒绝脚本、伪装协议和危险地址', () => {
+test('rejects scripts, disguised schemes, and unsafe URLs', () => {
   for (const href of ['https://example.com', 'mailto:a@example.org', 'tel:100', '/a', '../b', '#a', '?a:b']) {
     expect(isSafeHref(href), href).toBe(true)
   }
@@ -46,7 +46,7 @@ test('拒绝脚本、伪装协议和危险地址', () => {
   }
 })
 
-test('主目录按父页面与排序值遍历，排除随记、待确认和归档稿', () => {
+test('traverses pages by parent and sort order, excluding memos, pending proposals, and archives', () => {
   const root = { ...sample, hasPolish: true, excerpt: '' } as Summary
   const child = { ...root, docId: 'child', parentId: root.docId, sortOrder: 0 }
   const leaf = { ...child, docId: 'leaf', parentId: child.docId }

@@ -27,12 +27,12 @@ test: check-lines
 ci:
 	$(MAKE) test GO_TEST_FLAGS="-race -count=1"
 	$(MAKE) e2e
-	@echo "CI 通过。工程约束、Go 竞态与兼容性、前端检查、生产构建和全量浏览器测试均已完成。"
+	@echo "CI passed. Guardrails, Go race and compatibility tests, frontend checks, production build, and browser tests completed."
 
 release-check: ci
-	@echo "使用同一份生产构建和全新数据目录，单独复测发布流程。"
+	@echo "Retesting the release workflow with the same production build and a fresh data directory."
 	$(call run_e2e,tests/e2e/release.spec.ts)
-	@echo "发布检查通过。生产资源一致，重启后数据与主题恢复，375、768、1440 px 无横向溢出，浏览器错误为零。"
+	@echo "Release checks passed. Assets match, data and theme survived restart, and no browser errors or horizontal overflow occurred at 375, 768, or 1440 px."
 
 e2e: build
 	$(call run_e2e)

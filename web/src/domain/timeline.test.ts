@@ -15,12 +15,12 @@ const docs: Summary[] = [
 const all: TimelineFilter = { kind: 'all', authorship: 'all', tag: null }
 const ids = (filter: Partial<TimelineFilter>) => filterTimeline(docs, { ...all, ...filter }).map(d => d.docId)
 
-test('创建时间倒序，保留 Go 纳秒精度，时区等值按 ID 排序，原数组不变', () => {
+test('sorts newest first at Go nanosecond precision with ID tie breaks across zones without mutating input', () => {
   expect(ids({})).toEqual(['ai', 'memo-1', 'z'])
   expect(docs[0]?.docId).toBe('z')
 })
 
-test('类型、来源、标签取交集，未确认及归档内容和标签均隔离', () => {
+test('intersects type, source, and tag filters and hides pending and archived items and tags', () => {
   expect(ids({ kind: 'memo', authorship: 'mixed', tag: 'B' })).toEqual(['z'])
   expect(ids({ kind: 'doc', authorship: 'ai' })).toEqual(['ai'])
   expect(ids({ authorship: 'human' })).toEqual(['memo-1'])
@@ -29,16 +29,16 @@ test('类型、来源、标签取交集，未确认及归档内容和标签均�
   expect(collectTags(docs, 'all').sort()).toEqual(['A', 'B', '载荷反演'])
 })
 
-test('去重手动标签与多行内联标签，保留中英文、数字与连字符', () => {
+test('deduplicates manual and multiline inline tags while keeping Chinese, English, digits, and hyphens', () => {
   expect(extractInlineTags('记录#实验，#A-1 #实验\n#中文-2 #123 # -- #-')).toEqual(['实验', 'A-1', '中文-2', '123'])
   expect(extractInlineTags('#实验 #X', ['手动', '实验'])).toEqual(['手动', '实验', 'X'])
 })
 
-test('仅解析有效随记，按引用顺序返回，过滤失效与重复 ID', () => {
+test('resolves valid memos in citation order and skips stale and duplicate IDs', () => {
   expect(resolveCitations(docs, ['memo-1', 'ai', 'missing', 'z', 'z', 'pending', 'archived'])).toEqual([first, docs[0]])
 })
 
-test('原位编辑仅接受纯文本段落和无标记硬换行', () => {
+test('allows only plain paragraphs and unmarked hard breaks for inline editing', () => {
   const text = { type: 'text', text: '摘录' }
   const paragraph = { type: 'paragraph', content: [text, { type: 'hardBreak' }, text] }
   const doc = { type: 'doc', content: [paragraph, { type: 'paragraph' }] }
@@ -58,7 +58,7 @@ test('原位编辑仅接受纯文本段落和无标记硬换行', () => {
   }
 })
 
-test('原位替换多段正文保留段落 ID 和段内硬换行', () => {
+test('preserves paragraph IDs and hard breaks when replacing multiple paragraphs in place', () => {
   const original = {
     type: 'doc', content: [
       { type: 'paragraph', attrs: { id: 'a' }, content: [{ type: 'text', text: '甲' }, { type: 'hardBreak' }, { type: 'text', text: '乙' }] },
@@ -73,7 +73,7 @@ test('原位替换多段正文保留段落 ID 和段内硬换行', () => {
   expect(memoText(original)).toBe('甲\n乙\n丙')
 })
 
-test('编辑重复段时保留段落 ID，拆段分配新 ID，并段保留首段', () => {
+test('keeps duplicate paragraph IDs stable, assigns new IDs on split, and keeps the first ID on merge', () => {
   const nextId = () => 'new'
   const original = {
     type: 'doc', content: [
