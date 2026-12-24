@@ -12,6 +12,7 @@ services:
     environment:
       KB_ADDR: "0.0.0.0:8080"
       KB_DATA_DIR: /data
+      KB_SEED_DEMO: "${KB_SEED_DEMO:-false}"
       KB_ADMIN_PASSWORD: "${KB_ADMIN_PASSWORD:-}"
       KB_ADMIN_PASSWORD_HASH: "${KB_ADMIN_PASSWORD_HASH:-}"
     volumes:

@@ -13,8 +13,8 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
   const storageKey = 'readingMode:' + source.docId
   const [choice, setChoice] = useState<{ storageKey: string; mode: Mode }>()
   const saved = useMemo(() => localStorage.getItem(storageKey), [storageKey])
-  const preferred = choice?.storageKey === storageKey ? choice.mode : readingMode(saved, source.runs)
-  const mode = source.reviewStatus === 'pending' ? 'human-only' : preferred
+  const mode = choice?.storageKey === storageKey ? choice.mode
+    : readingMode(saved, source.runs, source.kind === 'doc' ? source.authorship : undefined)
   useEffect(() => {
     if (isLegacyMode(saved) && localStorage.getItem(storageKey) === saved) localStorage.setItem(storageKey, 'compare')
   }, [saved, storageKey])
@@ -35,7 +35,7 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
     restore.current = () => {
       position()
       manuscript.current = next === 'ai-only' ? { load, top: scrollY, position } : null
-      if (focus === 'editor' && canEdit(next)) editor.view.focus()
+      if (focus === 'editor' && canEdit(next, source.reviewStatus)) editor.view.focus()
       return position
     }
     localStorage.setItem(storageKey, next)
@@ -57,7 +57,7 @@ export function useReading(editor: Editor, session: WritingSession, state: Retur
       !matchMedia('(prefers-reduced-motion: reduce)').matches
     article.toggleAttribute('data-returning', from === 'ai-only' && mode !== from)
     article.toggleAttribute('data-opening', opening)
-    const settings = { mode, runs: source.runs, readOnly: ['pending', 'archived'].includes(source.reviewStatus) }
+    const settings = { mode, runs: source.runs, readOnly: !canEdit(mode, source.reviewStatus) }
     updateReview(editor, { ...settings, closing })
     if (opening) {
       void article.offsetHeight

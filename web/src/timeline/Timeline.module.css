@@ -21,6 +21,7 @@
 }
 .composer:focus-within { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .actions { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+.stream .actions button { max-width: none; white-space: nowrap; }
 .error { margin: 4px 0; color: var(--accent); font: var(--small) / 1.6 var(--controls); }
 .line, .filters, .empty, .doc small {
   font: 13px / 1.6 var(--controls);
@@ -66,6 +67,8 @@
   padding: 24px 0 20px;
   scroll-margin-block: 72px 110px;
 }
+.entry .archive { margin-inline-start: auto; color: var(--muted); }
+.entry .archive:is(:hover, :focus-visible) { color: var(--accent); }
 .entry[data-editing] time { color: var(--accent); }
 .body { margin: 6px 0 8px; white-space: pre-wrap; }
 .stream .body button {

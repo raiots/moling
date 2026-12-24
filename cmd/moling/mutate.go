@@ -50,12 +50,20 @@ func (a arguments) batch(key string, target any) error {
 	if err != nil {
 		return err
 	}
+	return decodeBatch(data, key, target)
+}
+
+func decodeBatch(data []byte, key string, target any) error {
 	data = bytes.TrimSpace(data)
 	if data[0] == '[' {
 		data = append(append([]byte(`{"`+key+`":`), data...), '}')
 	}
-	if strictjson.DecodeObject(data, target) == nil {
+	fields := strictjson.DecodeObject(data, target)
+	if fields == nil {
 		return invalid("invalid JSON batch. Check moling schema for supported fields")
+	}
+	if req, ok := target.(*client.RunRequest); ok {
+		return validateGroupFields(fields[key], req.Groups)
 	}
 	return nil
 }
@@ -91,7 +99,15 @@ func (a arguments) submit() (any, error) {
 
 func (a arguments) runRequest() (client.RunRequest, error) {
 	var req client.RunRequest
-	if a.has("file") {
+	if a.has("insert") {
+		var err error
+		req, err = a.continuation()
+		if err != nil {
+			return req, err
+		}
+	} else if a.count("before", "after", "end") > 0 {
+		return req, invalid("position flags require --insert")
+	} else if a.has("file") {
 		if a.count("source", "digest", "text", "delete", "reason") != 0 {
 			return req, invalid("use --file or single suggestion flags separately")
 		}
@@ -111,6 +127,15 @@ func (a arguments) runRequest() (client.RunRequest, error) {
 	}
 	if len(req.Groups) == 0 {
 		return req, invalid("expected at least one suggestion")
+	}
+	for _, g := range req.Groups {
+		if g.Action == "insert" {
+			if err := validateInsert(g); err != nil {
+				return req, err
+			}
+		} else if a.has("insert") {
+			return req, invalid("--insert batches require insert groups")
+		}
 	}
 	req.Label = cmp.Or(a.get("label"), req.Label)
 	req.RunID = cmp.Or(a.get("run-id"), req.RunID)

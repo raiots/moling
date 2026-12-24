@@ -65,7 +65,7 @@ func responseError(res *http.Response, path string) error {
 	case 403:
 		e.Hint = "Check your scope with moling auth status. Approval and rollback require the owner."
 		if strings.HasSuffix(strings.SplitN(path, "?", 2)[0], "/blocks") {
-			e.Hint = "Agents can patch pending AI proposals only. Use moling polish submit " + e.DocID + " for human prose."
+			e.Hint = "Agents can only patch unpublished pending drafts. Use moling polish submit " + e.DocID + " to suggest replacements, deletions, or continuations."
 		}
 	case 412:
 		e.Hint = "Read moling status --json and moling cr list --status all --json before retrying."
@@ -144,6 +144,10 @@ func (c *Client) Search(query string) (hits []SearchHit, err error) {
 func docPath(id string) string { return "/api/docs/" + url.PathEscape(id) }
 func (c *Client) ReadDoc(id string) (d Document, err error) {
 	_, err = c.request("GET", docPath(id), "", nil, &d)
+	return
+}
+func (c *Client) ReadMerged(id string) (m Merged, err error) {
+	_, err = c.request("GET", docPath(id)+"/merged", "", nil, &m)
 	return
 }
 func (c *Client) ReadParagraphs(id string) (p Paragraphs, err error) {

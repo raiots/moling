@@ -43,7 +43,7 @@ func TestSearchFields(t *testing.T) {
 	}
 	searchHits(t, s, "实验 反演")
 	searchHits(t, s, "#布设")
-	searchHits(t, s, "仅凭广义力结果")
+	searchHits(t, s, "仅凭广义力结果", "sample")
 	searchHits(t, s, "")
 	searchHits(t, s, " \n　\t")
 	searchHits(t, s, strings.Repeat("a", 256))
@@ -73,8 +73,8 @@ func TestSearchFullBodyAndOrder(t *testing.T) {
 	if !strings.HasSuffix(last.Snippet, "EndHit") {
 		t.Fatal(last.Snippet)
 	}
-	hits := searchHits(t, s, "载荷反演", "sample", "wing-modes", "memo-1")
-	if hits[0].Kind != "doc" || hits[2].Kind != "memo" {
+	hits := searchHits(t, s, "载荷反演", "sample", "ai-inbox-1", "wing-modes", "memo-1")
+	if hits[0].Kind != "doc" || hits[3].Kind != "memo" {
 		t.Fatal(hits)
 	}
 	ranked, err := s.Create(CreateRequest{Kind: "doc", Tags: []string{"FirstHit"}})
@@ -92,7 +92,7 @@ func TestSearchReviewStatus(t *testing.T) {
 	for _, approve := range []bool{false, true} {
 		s := library(t)
 		for _, q := range []string{"常见约束", "幅值约束", "综述"} {
-			searchHits(t, s, q)
+			searchHits(t, s, q, "ai-inbox-1")
 		}
 		if approve {
 			if _, err := s.Approve("ai-inbox-1", `"rev-1"`); err != nil {

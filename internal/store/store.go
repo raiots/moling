@@ -16,11 +16,18 @@ type Store struct {
 	mu             sync.Mutex
 	failure        error
 	data, fixtures string
+	seedDemo       bool
 }
 
 func New(data, fixtures string) (*Store, error) {
+	return NewWithSeed(data, fixtures, true)
+}
+
+func (s *Store) SeedDemo() bool { return s.seedDemo }
+
+func NewWithSeed(data, fixtures string, seedDemo bool) (*Store, error) {
 	src, err := os.Lstat(fixtures)
-	if err != nil {
+	if err != nil && (seedDemo || !errors.Is(err, os.ErrNotExist)) {
 		return nil, err
 	}
 	if err := os.MkdirAll(data, 0700); err != nil {
@@ -30,15 +37,17 @@ func New(data, fixtures string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !src.IsDir() || !dst.IsDir() || os.SameFile(src, dst) {
+	if !dst.IsDir() || src != nil && (!src.IsDir() || os.SameFile(src, dst)) {
 		return nil, errors.New("data and fixtures directories must be separate")
 	}
-	s := &Store{data: data, fixtures: fixtures}
+	s := &Store{data: data, fixtures: fixtures, seedDemo: seedDemo}
 	if err := s.recoverBatch(); err != nil {
 		return nil, err
 	}
-	if err := s.seed(); err != nil {
-		return nil, err
+	if seedDemo {
+		if err := s.seed(); err != nil {
+			return nil, err
+		}
 	}
 	return s, nil
 }
@@ -89,7 +98,7 @@ func (s *Store) read(id string) (Document, error) {
 		}
 		return parseDocument(id, data)
 	}
-	if !autoSeed(id) {
+	if !s.seedDemo || !autoSeed(id) {
 		return Document{}, ErrUnknown
 	}
 	return s.copySeed(id)
@@ -109,8 +118,13 @@ func (s *Store) Update(id, etag string, data []byte) (Document, error) {
 	if etag != doc.ETag() {
 		return doc, ErrConflict
 	}
-	if doc.ReviewStatus == "pending" || doc.ReviewStatus == "archived" {
-		return Document{}, invalid("待确认或已归档的页面不可编辑")
+	doc = doc.ClientSnapshot()
+	if doc.Kind == "doc" && doc.Authorship == "ai" && h.Title != "" && h.Title == doc.AITitle {
+		h.Title = ""
+		h.HumanMarkdown = humanMarkdown(h.Title, *h.validatedDoc())
+	}
+	if doc.ReviewStatus == "archived" || doc.ReviewStatus == "pending" && h.Title != doc.Title && (h.PreviousTitle == nil || *h.PreviousTitle != doc.Title) {
+		return Document{}, invalid("已归档页面或待审标题不可编辑")
 	}
 	if doc.inTree() {
 		if _, err := s.storedCatalog(); err != nil {
@@ -133,6 +147,9 @@ func (s *Store) Update(id, etag string, data []byte) (Document, error) {
 		} else if err != nil {
 			return Document{}, err
 		}
+	}
+	if doc.repeatsDraft(h.Human) {
+		return Document{}, invalid("人工稿中包含原始 AI 初稿，请重新读取文稿")
 	}
 	doc.Human = h.Human
 	doc.Tags, doc.Citations = tags, refs

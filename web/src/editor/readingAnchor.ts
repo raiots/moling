@@ -1,22 +1,23 @@
 import type { Editor } from '@tiptap/core'
 
 export function outputKey(node: HTMLElement) {
-  const { runId, groupId } = node.dataset
-  return runId && groupId ? JSON.stringify([runId, groupId]) : undefined
+  const { runId, groupId, outputId } = node.dataset
+  return runId && groupId ? JSON.stringify([runId, groupId, outputId]) : undefined
 }
 
-function row(element: Element) {
+function row(element: Element, index?: number) {
   const node = element as HTMLElement
-  return { node, id: node.dataset.id ?? node.dataset.sourceId, output: outputKey(node) }
+  return { node, index, id: node.dataset.id ?? node.dataset.sourceId, output: outputKey(node) }
 }
 
 function blocks(editor: Editor) {
   const { dom } = editor.view
   if (dom.closest('article')?.hidden) {
-    const outputs = dom.closest('main')!.querySelectorAll<HTMLElement>('[data-output-id]:not([data-ai-widget])')
-    return Array.from(outputs, row)
+    const outputs = dom.closest('main')!.querySelectorAll<HTMLElement>('[data-merged-block]')
+    return Array.from(outputs, node => row(node, node.dataset.origin === 'human' ? Number(node.dataset.blockIndex) : undefined))
   }
-  return Array.from(dom.children, row)
+  let index = 0
+  return Array.from(dom.children, node => row(node, node.hasAttribute('data-ai-widget') ? undefined : index++))
 }
 
 function layoutTop(node: HTMLElement) {
@@ -54,6 +55,9 @@ export function rememberPosition(editor: Editor) {
     }
     const targets = blocks(editor)
     let target = targets.find(row => row.node === anchor.node || (anchor.output && row.output === anchor.output))
+    if (!target && !anchor.id && anchor.index !== undefined) {
+      target = targets.find(row => row.index === anchor.index && !row.output)
+    }
     if (!target && anchor.id) {
       const index = order.get(anchor.id)
       if (index === undefined) return

@@ -3,10 +3,11 @@ import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/r
 import type { WritingSession } from '../data/session'
 import { DocumentMetaBar } from '../app/DocumentMetaBar'
 import { extensions, loadEditor } from './setup'
-import { unlinkedCount } from './reviewPlugin'
+import { unlinkedOutputs } from './reviewPlugin'
 import { SelectionToolbar } from './SelectionToolbar'
+import { displayTitle } from '../domain/document'
 import { canEdit } from '../domain/review'
-import { AiOnlyView, ReviewSource } from '../review/AiOnlyView'
+import { AiOnlyView, ReviewSource, Unlinked } from '../review/AiOnlyView'
 import type { Reading } from '../review/useReading'
 import review from '../review/Review.module.css'
 import styles from './Editor.module.css'
@@ -63,10 +64,14 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
   }, [])
   const { mode, select } = reading
   const hidden = mode === 'ai-only'
-  const editable = canEdit(mode) && !['pending', 'archived'].includes(state.source.reviewStatus)
+  const pending = state.source.reviewStatus === 'pending'
+  const editable = canEdit(mode, state.source.reviewStatus)
   const memo = state.source.kind === 'memo'
   const { runs } = state.source
-  const unlinked = useEditorState({ editor, selector: ({ editor }) => unlinkedCount(editor) })
+  const humanOnly = mode === 'human-only'
+  const heading = humanOnly ? state.draft.title : displayTitle(state.draft, state.source)
+  const generatedTitle = heading !== state.draft.title
+  const unlinked = useEditorState({ editor, selector: ({ editor }) => unlinkedOutputs(editor) })
   useLayoutEffect(() => {
     if (!title.current || state.view !== 'doc') return
     const field = title.current
@@ -78,7 +83,7 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
     const observer = new ResizeObserver(resize)
     observer.observe(field.parentElement!)
     return () => observer.disconnect()
-  }, [state.draft.title, hidden, state.view, memo])
+  }, [heading, hidden, state.view, memo])
 
   return <>
     <article hidden={hidden} inert={hidden} aria-hidden={hidden || undefined}
@@ -87,15 +92,17 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
       onPointerDownCapture={e => e.currentTarget.removeAttribute('data-tab-focus')}
       onKeyDownCapture={e => e.currentTarget.removeAttribute('data-tab-focus')}
       onCompositionStart={() => session.compose(true)} onCompositionEnd={reading.endComposition}>
-      <DocumentMetaBar key={state.source.docId} session={session} state={state} editable={editable} />
-      {!memo && <textarea readOnly={!editable} ref={title} rows={1} className={styles.title} placeholder="无标题随笔" aria-label="标题"
-        value={state.draft.title} onChange={e => session.change({ title: e.target.value.replace(/[\r\n]+/g, ' ') })}
+      <DocumentMetaBar key={state.source.docId} session={session} state={state} editable={editable && !pending} />
+      {!memo && <textarea readOnly={!editable || generatedTitle} ref={title} rows={1} className={styles.title} placeholder={humanOnly && state.source.authorship === 'ai' ? '输入人工标题' : '无标题随笔'} aria-label="标题"
+        value={heading} onChange={e => session.change({ title: e.target.value.replace(/[\r\n]+/g, ' ') })}
         onKeyDown={event => {
           if (editable && event.key === 'Enter' && !event.nativeEvent.isComposing && !state.composing) {
             event.preventDefault()
             editor.commands.focus('start')
           }
         }} />}
+      {mode === 'human-only' && !memo && state.source.authorship === 'ai' && editor.isEmpty &&
+        <div className={review.hint}>这篇文稿目前仅含 AI 生成内容。你可以直接在此书写人工原稿，或切换到「对照」或「融合」查看 AI 内容。</div>}
       <EditorContent editor={editor} onKeyDownCapture={event => {
         if (!editable || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
         const { empty, from } = editor.state.selection
@@ -103,15 +110,15 @@ export function ManuscriptEditor({ session, state, editor, reading }: EditorProp
           !event.nativeEvent.isComposing && !state.composing) {
           event.preventDefault()
           title.current?.focus()
-          title.current?.setSelectionRange(state.draft.title.length, state.draft.title.length)
+          title.current?.setSelectionRange(heading.length, heading.length)
         }
       }} />
     </article>
     {editable && state.view === 'doc' && <SelectionToolbar editor={editor} composing={state.composing} />}
-    {hidden && <AiOnlyView draft={state.draft} runs={runs} back={() => select('human-only')} />}
+    {hidden && <AiOnlyView schema={editor.schema} authorship={state.source.authorship} draft={state.draft} title={heading} runs={runs} back={() => select('human-only')} />}
     {mode === 'compare' && runs.length > 0 &&
       <ReviewSource runs={runs}>
-        {unlinked > 0 && <button onClick={() => select('ai-only')}>{unlinked} 条待重新关联，查看润色</button>}
+        {unlinked.length > 0 && <Unlinked outputs={unlinked} schema={editor.schema} />}
       </ReviewSource>}
   </>
 }

@@ -29,8 +29,8 @@ test('Order memos newest first, isolate filters from the inbox, and scroll with 
   await expect(items).toHaveCount(2)
   await expect(stream(page).locator('select, input[type=checkbox]')).toHaveCount(0)
   await expect(stream(page).getByRole('button', { name: /选中引用|^编辑$|基于所选随记写文稿|^\+ 标签$/ })).toHaveCount(0)
-  await expect(items.locator('div:has(time) button')).toHaveCount(0)
-  await expect(items.locator('div:has(time)')).toHaveText([/^2026-12-22 [0-9:]+$/, /^2026-12-21 [0-9:]+$/])
+  await expect(items.getByRole('button', { name: '归档' })).toHaveCount(2)
+  await expect(items.locator('time')).toHaveText([/^2026-12-22 [0-9:]+$/, /^2026-12-21 [0-9:]+$/])
   await expect(items.locator('p button')).toHaveText(['#随想', '#载荷反演'])
   await expect(items.first()).toContainText('把每次试验')
   await expect(items.last()).toContainText('下次反演')
@@ -396,4 +396,67 @@ test('Check dark editor outlines, filter arrow alignment, and scrolling back to 
   await entries(page).last().press('Enter')
   await expect(edit(page)).toBeFocused()
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+})
+
+for (const width of [375, 768, 1440]) {
+  test(`Archive an edited memo by keyboard and exclude it from search after reload at ${width}px`, async ({ page, request }) => {
+    await timeline(page).click()
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width, height: 840 })
+    const checkWidth = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    const text = '随记归档验证' + '测量记录'.repeat(24)
+    await compose(page).fill(text)
+    await compose(page).press('Control+Enter')
+    const entry = entries(page).filter({ hasText: text })
+    await expect(entry).toBeVisible()
+    const docs: Summary[] = await (await request.get('/api/docs')).json()
+    const memo = docs.find(item => item.excerpt === text)!
+    const search = async () => (await request.get('/api/search', { params: { q: '随记归档验证' } })).json()
+    expect(await search()).toHaveLength(1)
+    await compose(page).fill('保留未发布的草稿')
+    await entry.press('Enter')
+    await expect(edit(page)).toHaveValue(text)
+    const archive = entry.getByRole('button', { name: '归档' })
+    await archive.focus()
+    await expect(archive).toBeInViewport()
+    await checkWidth()
+    await page.screenshot({ path: `../bin/04-verify/memo-archive-${width}.png`, animations: 'disabled' })
+    const sent = page.waitForRequest(r => r.url().endsWith('/' + memo.docId + '/archive') && r.method() === 'POST')
+    await archive.press('Enter')
+    expect((await sent).headers()['if-match']).toBe('"' + memo.revision + '"')
+    await expect(compose(page)).toHaveValue('保留未发布的草稿')
+    await expect(entry).toHaveCount(0)
+    await checkWidth()
+    await page.reload()
+    await expect(entries(page)).toHaveCount(2)
+    await expect(entry).toHaveCount(0)
+    expect(await search()).toEqual([])
+    const publish = stream(page).getByRole('button', { name: '发布' })
+    expect(await publish.evaluate(button => {
+      const text = document.createRange()
+      text.selectNodeContents(button)
+      return text.getClientRects().length
+    })).toBe(1)
+    await checkWidth()
+    await page.screenshot({ path: `../bin/04-verify/memo-archived-${width}.png`, animations: 'disabled' })
+  })
+}
+
+test('Preserve unsaved input when archiving a concurrently edited memo', async ({ page, request }) => {
+  await timeline(page).click()
+  const entry = entries(page).first()
+  await entry.press('Enter')
+  await edit(page).fill('保留我的修改')
+  const memo: Snapshot = await (await request.get('/api/docs/memo-2')).json()
+  const changed = await request.put('/api/docs/memo-2/human', {
+    headers: { 'If-Match': '"' + memo.revision + '"' },
+    data: humanFields({ title: '新版本', humanDoc: memo.humanDoc }),
+  })
+  expect(changed.status()).toBe(200)
+  const conflict = page.waitForResponse(r => r.url().endsWith('/memo-2/archive') && r.status() === 412)
+  await entry.getByRole('button', { name: '归档' }).click()
+  await conflict
+  await expect(page.getByText(/版本冲突.*未归档/)).toBeVisible()
+  await expect(edit(page)).toHaveValue('保留我的修改')
+  await expect(entries(page)).toHaveCount(2)
 })

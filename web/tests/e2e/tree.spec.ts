@@ -85,7 +85,7 @@ test('Isolate pending proposals and mark approved documents as collaborative aft
   await expect(ai).toHaveAttribute('data-depth', '2')
   await expect(ai.getByText('AI', { exact: true })).toBeVisible()
   await expect(path(page)).toHaveText('机翼载荷反演笔记 / ' + proposal)
-  await expect(page.getByText('AI 生成')).toBeVisible()
+  await expect(body(page).getByRole('group', { name: 'AI 生成' })).toBeVisible()
   await page.screenshot({ path: '../bin/07-tree/approved-1440.png', animations: 'disabled' })
   await body(page).click()
   await page.keyboard.insertText('我的修改')

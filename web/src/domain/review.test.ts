@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import sample from '../../../fixtures/sample.json'
 import draft from '../../../fixtures/draft.json'
 import { humanFields, type Run } from './document'
-import { modes, projectAiOnly, readingMode, resolvePolishState } from './review'
+import { isolateAI, mergedMarkdown, projectMerged, modes, projectAiOnly, readingMode, resolvePolishState } from './review'
 
 const runs = sample.runs as Run[]
 const doc = sample.humanDoc
@@ -74,4 +74,60 @@ test('keeps deletion slots in run order with a stale source snapshot', () => {
   expect(items[0]).toMatchObject({ action: 'delete', reason: '内容重复', sourceId: 'p1', status: 'stale' })
   expect(items[1]).toMatchObject({ id: 'a2', status: 'fresh' })
   expect(humanFields({ ...sample, humanDoc: changed }).humanMarkdown).not.toContain('内容重复')
+})
+
+test('isolates historical AI paragraphs before editing and merges new end insertions', () => {
+  const legacy = isolateAI(doc, [], 'ai')
+  expect(legacy.humanDoc.content).toEqual([])
+  expect(humanFields({ title: '', humanDoc: legacy.humanDoc }).humanMarkdown).toBe('')
+  expect(projectAiOnly(legacy.humanDoc, legacy.runs).map(o => o.action)).toEqual(['insert', 'insert', 'insert'])
+  expect(projectMerged(doc, [], 'ai').map(b => b.origin)).toEqual(['ai', 'ai', 'ai'])
+  expect(mergedMarkdown(sample.title, legacy.humanDoc, legacy.runs, 'ai')).toBe(sample.humanMarkdown)
+  expect(readingMode(null, [], 'ai')).toBe('compare')
+})
+
+test('orders insertions around replacements and deletions, retaining the edited draft when stale', () => {
+  const run = structuredClone(runs[0]!)
+  const [first, last] = run.groups
+  last!.action = 'delete'
+  last!.outputs = []
+  for (const position of ['after', 'before', 'end'] as const) {
+    run.groups.push({ action: 'insert', id: position, position, anchorId: position === 'end' ? undefined : 'p1',
+      sources: position === 'end' ? [] : first!.sources, outputs: [{ id: position, text: position }] })
+  }
+  const expected = ['before', first!.outputs[0]!.text, 'after', doc.content[1]!.content[0]!.text, 'end']
+  expect(mergedMarkdown('Title', doc, [run])).toBe(['# Title', ...expected].join('\n\n'))
+  expect(projectMerged(doc, [run]).map(b => b.origin)).toEqual(['ai', 'ai', 'ai', 'human', 'ai'])
+  expect(humanFields(sample).humanMarkdown).toBe(sample.humanMarkdown)
+  const edited = structuredClone(doc)
+  edited.content[0]!.content[0]!.text = 'updated'
+  edited.content[2]!.content[0]!.text = 'restored'
+  expect(mergedMarkdown('', edited, [run])).toBe(['updated', expected[3], 'restored', 'end'].join('\n\n'))
+  expect(mergedMarkdown('', doc, [run, ...runs])).toContain(runs[0]!.groups[1]!.outputs[0]!.text)
+})
+
+test('keeps unchanged structural blocks, formatting and empty lines in the final export', () => {
+  const rich = { type: 'doc', content: [
+    { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: '标题' }] },
+    { type: 'paragraph', attrs: { id: 'gap' } },
+    { type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: '引用' }] }] },
+    { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [
+      { type: 'text', text: '要点', marks: [{ type: 'bold' }] },
+    ] }] }] },
+    { type: 'codeBlock', content: [{ type: 'text', text: 'x = 1' }] },
+    { type: 'blockMath', attrs: { latex: 'x^2' } },
+  ] }
+  expect(projectMerged(rich, runs).map(b => b.node)).toEqual(rich.content)
+  expect(mergedMarkdown('文稿', rich, runs)).toBe(humanFields({ title: '文稿', humanDoc: rich }).humanMarkdown)
+})
+
+test('keeps multiple end insertions in order and drops missing or ambiguous anchors', () => {
+  const makeRun = (id: string): Run => ({ ...runs[0]!, runId: id, groups: [
+    { action: 'insert', position: 'after', anchorId: 'p1', id: 'linked', sources: [], outputs: [{ id: 'a', text: 'linked' }] },
+    { action: 'insert', id: 'end', sources: [], outputs: [{ id: 'b', text: id }, { id: 'c', text: '尾' }] },
+  ] })
+  const batches = [makeRun('甲'), makeRun('乙')]
+  expect(mergedMarkdown('', draft.humanDoc, batches)).toBe('甲\n\n尾\n\n乙\n\n尾')
+  const duplicate = { type: 'doc', content: [doc.content[0]!, doc.content[0]!] }
+  expect(mergedMarkdown('', duplicate, batches)).not.toContain('linked')
 })

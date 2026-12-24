@@ -29,7 +29,7 @@ COPY --from=go-builder /out/kb /app/kb
 COPY --from=web-builder /src/web/dist /app/web/dist
 COPY fixtures/ /app/fixtures/
 COPY --from=go-builder --chown=65532:65532 /out/data /data
-ENV KB_ADDR=0.0.0.0:8080 KB_DATA_DIR=/data KB_WEB_DIST_DIR=/app/web/dist KB_FIXTURES_DIR=/app/fixtures
+ENV KB_SEED_DEMO=false KB_ADDR=0.0.0.0:8080 KB_DATA_DIR=/data KB_WEB_DIST_DIR=/app/web/dist KB_FIXTURES_DIR=/app/fixtures
 EXPOSE 8080
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["/app/kb", "-healthcheck"]

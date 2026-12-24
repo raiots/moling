@@ -75,7 +75,7 @@ test('Preview, edit, undo, export, reload, and read formulas on narrow screens',
   await title(page).click()
   await expect(field).toHaveCount(0)
   await save(page)
-  const markdown = await downloadText(page, () => menu(page, '导出 Markdown'))
+  const markdown = await downloadText(page, () => menu(page, '导出人工 Markdown'))
   expect(markdown).toContain('$' + inline + '$。')
   expect(markdown).toContain('$$\n' + block + '_0\n$$')
   await page.reload()

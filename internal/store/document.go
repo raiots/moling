@@ -13,10 +13,12 @@ import (
 	"moling/internal/strictjson"
 )
 
+const maxDocumentBytes = 8 << 20
+
 var (
 	ErrUnknown      = errors.New("未知文稿")
 	ErrInvalid      = errors.New("人工稿结构无效")
-	ErrTooLarge     = errors.New("人工稿保存请求超过 2 MiB")
+	ErrTooLarge     = errors.New("保存内容超过大小限制")
 	ErrCorrupt      = errors.New("文稿文件损坏，已保留原文件")
 	ErrConflict     = errors.New("版本冲突")
 	revisionPattern = regexp.MustCompile("^rev-([1-9][0-9]*)$")
@@ -30,6 +32,7 @@ type Human struct {
 }
 
 type Document struct {
+	AITitle string `json:"aiTitle,omitempty"`
 	Human
 	Metadata
 	DocID     string    `json:"docId"`
@@ -50,11 +53,13 @@ type Run struct {
 }
 
 type Group struct {
-	Action  string   `json:"action,omitempty"`
-	Reason  string   `json:"reason,omitempty"`
-	ID      string   `json:"id"`
-	Sources []Source `json:"sources"`
-	Outputs []Output `json:"outputs"`
+	Position string   `json:"position,omitempty"`
+	AnchorID string   `json:"anchorId,omitempty"`
+	Action   string   `json:"action,omitempty"`
+	Reason   string   `json:"reason,omitempty"`
+	ID       string   `json:"id"`
+	Sources  []Source `json:"sources"`
+	Outputs  []Output `json:"outputs"`
 }
 
 type Source struct {
@@ -64,8 +69,9 @@ type Source struct {
 }
 
 type Output struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	Block *node  `json:"block,omitempty"`
+	ID    string `json:"id"`
+	Text  string `json:"text"`
 }
 
 func decode(data []byte, dst any) map[string]json.RawMessage {
@@ -123,31 +129,57 @@ func (r Run) valid(id string) bool {
 	}
 	groups, sources, outputs := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, g := range r.Groups {
-		if strings.TrimSpace(g.ID) == "" || groups[g.ID] || len(g.Sources) != 1 || len(g.Reason) > 4096 || !utf8.ValidString(g.Reason) {
+		if strings.TrimSpace(g.ID) == "" || groups[g.ID] || len(g.Reason) > 4096 || !utf8.ValidString(g.Reason) || !g.validShape() {
 			return false
 		}
-		s := g.Sources[0]
-		if s.ID == "" || sources[s.ID] || s.SnapshotText == "" || !digestPattern.MatchString(s.Digest) {
-			return false
+		groups[g.ID] = true
+		for _, s := range g.Sources {
+			if strings.TrimSpace(s.ID) == "" || !digestPattern.MatchString(s.Digest) {
+				return false
+			}
+			if g.Action != "insert" {
+				if sources[s.ID] || s.SnapshotText == "" {
+					return false
+				}
+				sources[s.ID] = true
+			}
 		}
-		groups[g.ID], sources[s.ID] = true, true
-		switch g.Action {
-		case "delete":
-			if len(g.Outputs) != 0 {
-				return false
-			}
-		case "", "replace":
-			if len(g.Outputs) != 1 {
-				return false
-			}
-			o := g.Outputs[0]
+		for _, o := range g.Outputs {
 			if strings.TrimSpace(o.ID) == "" || outputs[o.ID] || strings.TrimSpace(o.Text) == "" {
 				return false
 			}
+			if o.Block != nil && (g.Action != "insert" || !o.Block.block(map[string]bool{}, true) || o.Block.outputText() != o.Text) {
+				return false
+			}
 			outputs[o.ID] = true
+		}
+	}
+	return true
+}
+
+func (g Group) validShape() bool {
+	if g.Action == "insert" {
+		if len(g.Outputs) == 0 {
+			return false
+		}
+		switch g.Position {
+		case "", "end":
+			return g.AnchorID == "" && len(g.Sources) == 0
+		case "before", "after":
+			return g.AnchorID != "" && len(g.Sources) == 1 && g.Sources[0].ID == g.AnchorID
 		default:
 			return false
 		}
 	}
-	return true
+	if g.Position != "" || g.AnchorID != "" || len(g.Sources) != 1 {
+		return false
+	}
+	switch g.Action {
+	case "delete":
+		return len(g.Outputs) == 0
+	case "", "replace":
+		return len(g.Outputs) == 1
+	default:
+		return false
+	}
 }

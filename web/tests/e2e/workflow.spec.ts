@@ -2,7 +2,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import { test, row, viewButton } from './treeFixture'
 import { body, downloadText, menu, openPage, save } from './helpers'
 import { capture, switchMode } from './reviewHelpers'
-import { paragraphDigestSync } from '../../src/domain/digest'
+import { mergedMarkdown } from '../../src/domain/review'
 import { humanMarkdown } from '../../src/domain/markdown'
 
 async function agent(request: APIRequestContext) {
@@ -44,7 +44,11 @@ test('Merge live suggestions without replacing the unsaved editor, selection or 
   await expect(deletion).toContainText('与上文重复')
   await expect(deletion).toContainText('基于旧稿')
   await expect(deletion).toHaveAttribute('contenteditable', 'false')
-  await expect(page.getByText('保留这一问')).toBeVisible()
+  await expect(page.locator('[data-action=replace] ins').filter({ hasText: '保留这一问' })).toBeVisible()
+  await deletion.getByRole('button', { name: '查看旧版' }).click()
+  await expect(deletion).toContainText(blocks[1].text)
+  await deletion.getByRole('button', { name: '收起旧版' }).click()
+  await body(page).focus()
   await expect(page.getByRole('status')).toHaveText('未保存更改')
   expect(await page.evaluate(() => getSelection()?.toString())).toBe('注')
   expect(await editor!.evaluate(el => el === document.querySelector('.ProseMirror'))).toBe(true)
@@ -57,17 +61,17 @@ test('Merge live suggestions without replacing the unsaved editor, selection or 
   await page.keyboard.press('Control+a')
   await page.keyboard.press('Control+c')
   const clipboard = await page.evaluate(() => navigator.clipboard.readText())
-  const markdown = await downloadText(page, () => menu(page, '导出 Markdown'))
+  const markdown = await downloadText(page, () => menu(page, '导出人工 Markdown'))
   for (const text of [clipboard, markdown]) {
     expect(text).toContain('未保存的附注')
     expect(text).not.toMatch(/AI 建议删除此段|与上文重复|保留这一问/)
   }
-  await switchMode(page, '只看 AI')
-  const ai = page.getByRole('region', { name: '只看 AI' })
-  await expect(ai).toContainText(/AI 建议删除此段.*与上文重复.*保留这一问/s)
+  await switchMode(page, '融合')
+  const ai = page.getByRole('region', { name: '融合' })
+  await expect(ai).toContainText(/未保存的附注.*保留这一问/s)
+  await expect(ai).not.toContainText('AI 建议删除此段')
   await inspect(page, 'ai-only')
-  await ai.getByRole('button', { name: '查看旧版' }).click()
-  await expect(ai).toContainText(blocks[1].text)
+  await expect(ai.locator('[data-source-id=p2]')).toHaveText(await second.textContent() ?? '')
   await switchMode(page, '只看我')
   await expect(page.getByText(/AI 建议删除此段/)).toHaveCount(0)
   await expect(second).toContainText('未保存的附注')
@@ -116,7 +120,7 @@ test('Review a batch live, approve the tree and revert without changing human au
   await expect(page.getByText('「空白稿」已变更，无法回滚。')).toBeVisible()
 })
 
-test('Round-trip server Markdown and rich paragraph digests through a live proposal', async ({ page, request }) => {
+test('Retain rich proposal blocks and append immutable continuations while pending', async ({ page, request }) => {
   const headers = await agent(request)
   const title = '公式与引用'
   const markdown = [
@@ -126,23 +130,31 @@ test('Round-trip server Markdown and rich paragraph digests through a live propo
   const result = await request.post('/api/proposals', { headers, data: { title, markdown } })
   expect(result.status()).toBe(201)
   const proposal = await result.json()
-  expect(humanMarkdown(title, proposal.humanDoc)).toBe(proposal.humanMarkdown)
+  expect(humanMarkdown(proposal.title, proposal.humanDoc)).toBe(proposal.humanMarkdown)
   const path = '/api/docs/' + proposal.docId
   const { blocks } = await (await request.get(path + '/paragraphs')).json()
-  expect(blocks[1].digest).toBe(paragraphDigestSync(proposal.humanDoc.content[1]))
+  expect(blocks).toEqual([])
+  expect(proposal).toMatchObject({ title: '', aiTitle: title, humanMarkdown: '' })
+  const exported = mergedMarkdown(proposal.aiTitle, proposal.humanDoc, proposal.runs, proposal.authorship)
+  expect(exported).toContain('**粗体**')
+  expect(exported).toContain('$x_1$')
   await viewButton(page, '审稿箱').click()
   await page.getByRole('heading', { name: title }).click()
   await expect(body(page)).toHaveAttribute('contenteditable', 'false')
   await expect(body(page).locator('strong')).toHaveText('粗体')
   await expect(body(page).locator('[data-math=blockMath] annotation')).toHaveText('x^2')
-  const response = await request.patch(path + '/blocks', { headers: { ...headers, 'If-Match': result.headers().etag! },
-    data: { operations: [{ op: 'replace_block', blockId: blocks[1].id, expectedDigest: blocks[1].digest, markdown: '更新后的段落' }] } })
-  expect(response.status()).toBe(200)
-  await expect(body(page)).toContainText('更新后的段落')
+  const response = await request.post(path + '/runs', { headers,
+    data: { groups: [{ action: 'insert', text: '新增的段落' }] } })
+  expect(response.status()).toBe(201)
+  await expect(body(page)).toContainText('新增的段落')
   await expect(body(page)).toHaveAttribute('contenteditable', 'false')
   await page.getByRole('button', { name: '确认放入' }).click()
   await expect(body(page)).toBeEditable()
-  await expect(page.locator('[data-id="' + blocks[1].id + '"]')).toHaveText('更新后的段落')
+  await switchMode(page, '融合')
+  const merged = page.getByRole('region', { name: '融合' })
+  await expect(merged.locator('strong')).toHaveText('粗体')
+  await expect(merged.locator('[data-math=blockMath] annotation')).toHaveText('x^2')
+  await expect(merged).toContainText('新增的段落')
 })
 
 test('Keep the same suggestion in view when two runs reuse a group ID', async ({ page, request }) => {
@@ -159,7 +171,7 @@ test('Keep the same suggestion in view when two runs reuse a group ID', async ({
   await target.evaluate(node => node.scrollIntoView({ block: 'start' }))
   const top = () => target.evaluate(node => node.getBoundingClientRect().top)
   expect(Math.abs(await top())).toBeLessThan(2)
-  await switchMode(page, '只看 AI')
+  await switchMode(page, '融合')
   await expect(target).toHaveAttribute('data-source-id', 'p2')
   await expect.poll(async () => Math.abs(await top())).toBeLessThan(2)
 })

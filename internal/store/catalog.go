@@ -68,7 +68,7 @@ func (s *Store) catalog() (catalog, error) {
 		return nil, err
 	}
 	for _, id := range []string{"draft", "sample"} {
-		if _, ok := docs[id]; ok {
+		if _, ok := docs[id]; ok || !s.seedDemo {
 			continue
 		}
 		d, err := s.copySeed(id)
@@ -142,13 +142,9 @@ func (docs catalog) appendOrder(parent *string) (int, error) {
 }
 
 func (d Document) summary() Summary {
-	body := d.HumanMarkdown
-	if d.Title != "" {
-		body = strings.TrimPrefix(body, "# "+escapeText(d.Title))
-	}
-	text := []rune(strings.Join(strings.Fields(body), " "))
-	return Summary{Metadata: d.Metadata, DocID: d.DocID, Title: d.Title, Revision: d.Revision, UpdatedAt: d.UpdatedAt,
-		HasPolish: len(d.Runs) > 0, Excerpt: string(text[:min(120, len(text))])}
+	text := []rune(d.searchBody())
+	return Summary{Metadata: d.Metadata, DocID: d.DocID, Title: cmp.Or(d.Title, d.AITitle), Revision: d.Revision, UpdatedAt: d.UpdatedAt,
+		HasPolish: len(d.ClientSnapshot().Runs) > 0, Excerpt: string(text[:min(120, len(text))])}
 }
 
 func (s *Store) List() ([]Summary, string, error) {

@@ -157,9 +157,12 @@ func TestAgentMemoAndBlockPermissions(t *testing.T) {
 	}
 	patch := fields{"operations": []fields{{"op": "insert_before", "markdown": "start"}}}
 	path := docs + "/" + proposal.DocID
-	w.send("PATCH", path+"/blocks", agent, "", patch, 428)
-	w.send("PATCH", path+"/blocks", agent, v1, patch, 200)
-	w.send("POST", path+"/approve", "", v2, nil, 200)
+	w.send("PATCH", path+"/blocks", agent, v1, patch, 403)
+	w.send("POST", path+"/runs", agent, "", fields{"groups": []fields{{"action": "insert", "text": "next"}}}, 201)
+	if got := w.doc(proposal.DocID); len(got.Runs) != 2 || len(got.Blocks()) != 0 || !reflect.DeepEqual(proposal.Runs[0], got.Runs[0]) {
+		t.Fatal(got)
+	}
+	w.send("POST", path+"/approve", "", v1, nil, 200)
 	for _, id := range []string{"sample", proposal.DocID, memo.DocID} {
 		r := w.send("PATCH", docs+"/"+id+"/blocks", agent, v1, patch, 403)
 		if !strings.Contains(string(r), "/runs") {

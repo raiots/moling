@@ -141,6 +141,14 @@ func (s *Store) changes() ([]ChangeSet, error) {
 	return decodeChanges(data)
 }
 
+func (c *ChangeSet) isolateDrafts() {
+	for _, snapshots := range []catalog{c.BeforeSnapshots, c.AfterSnapshots, c.RevertedSnapshots} {
+		for id, d := range snapshots {
+			snapshots[id] = d.ClientSnapshot()
+		}
+	}
+}
+
 func (s *Store) ChangeSets(status string, summary bool) ([]ChangeSet, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -162,6 +170,8 @@ func (s *Store) ChangeSets(status string, summary bool) ([]ChangeSet, error) {
 				c.Operations[i].Markdown = nil
 				c.Operations[i].HumanDoc = nil
 			}
+		} else {
+			c.isolateDrafts()
 		}
 		result = append(result, c)
 	}
@@ -247,7 +257,11 @@ func (s *Store) ReviewChangeSet(id, action, actor, etag string) (ChangeSet, erro
 	if err != nil {
 		return ChangeSet{}, err
 	}
-	return *c, s.saveChanges(list, changed, created)
+	if err := s.saveChanges(list, changed, created); err != nil {
+		return ChangeSet{}, err
+	}
+	c.isolateDrafts()
+	return *c, nil
 }
 
 func (s *Store) saveChanges(list []ChangeSet, changed []Document, created map[int]string) error {

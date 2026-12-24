@@ -1,9 +1,9 @@
 import { reviewBatch, type BatchAction } from './changesets'
-import type { DocId, Manuscript, Snapshot } from '../domain/document'
+import { humanTitle, type DocId, type Manuscript, type Snapshot } from '../domain/document'
 import { extractInlineTags, memoText } from '../domain/timeline'
 import { archiveScope, mutate, refresh, type DirectoryAction, type Library } from './directory'
 import { initial, type Draft, type State, type View } from './writingState'
-import { createDocument, HttpError, loadLibrary, readDocument, writeDocument } from './client'
+import { archiveDocument, createDocument, HttpError, loadLibrary, readDocument, writeDocument } from './client'
 
 export class WritingSession {
   private state: State
@@ -63,6 +63,12 @@ export class WritingSession {
     return true
   }
 
+  private markConflict(next: Snapshot) {
+    window.clearTimeout(this.timer)
+    this.conflict ??= '"' + next.revision + '"'
+    this.update({ status: '版本冲突', error: '' })
+  }
+
   reconcile(next: Snapshot) {
     const { source, status, load } = this.state
     if (source.docId !== next.docId || this.saving || this.state.busy) return
@@ -72,9 +78,7 @@ export class WritingSession {
     }
     if (source.revision === next.revision) return
     if (status !== '已保存') {
-      window.clearTimeout(this.timer)
-      this.conflict ??= '"' + next.revision + '"'
-      this.update({ status: '版本冲突', error: '' })
+      this.markConflict(next)
       return
     }
     if (this.state.composing) return
@@ -82,12 +86,12 @@ export class WritingSession {
       this.update(initial(next, load + 1))
       return
     }
-    const { title, tags, citations } = next
-    this.update({ source: next, draft: { ...this.state.draft, title, tags, citations } })
+    const { tags, citations } = next
+    this.update({ source: next, draft: { ...this.state.draft, title: humanTitle(next), tags, citations } })
   }
 
   change(fields: Partial<Draft>) {
-    if (['pending', 'archived'].includes(this.state.source.reviewStatus)) return
+    if (this.state.source.reviewStatus === 'archived') return
     const draft = { ...this.state.draft, ...fields }
     if (fields.humanDoc && this.state.source.kind === 'memo') {
       const oldTags = new Set(extractInlineTags(memoText(this.state.draft.humanDoc)))
@@ -124,16 +128,20 @@ export class WritingSession {
     const { source, draft } = this.state
     this.update({ status: '正在保存', error: '' })
     try {
-      const result = await writeDocument(draft, source.docId, this.conflict ?? `"${source.revision}"`)
+      const previousTitle = source.reviewStatus === 'pending' && draft.title !== source.title ? source.title : undefined
+      const result = await writeDocument(draft, source.docId, this.conflict ?? `"${source.revision}"`, previousTitle)
       if (result.conflict !== undefined) {
         this.conflict = result.conflict
         this.update({ status: '版本冲突' })
         return
       }
       this.conflict = undefined
-      this.update({ source: result.saved })
+      const current = this.state.draft
+      const saved = current.title === draft.title && current.title !== result.saved.title
+        ? { ...current, title: result.saved.title } : current
+      this.update({ source: result.saved, draft: saved })
       await this.refreshLibrary()
-      this.update({ status: this.state.draft === draft ? '已保存' : '未保存更改' })
+      this.update({ status: current === draft && this.state.draft === saved ? '已保存' : '未保存更改' })
     } catch (error) {
       if (error instanceof HttpError && error.status === 401) this.expire()
       this.update({ status: this.conflict ? '版本冲突' : '保存失败', error: this.conflict ? '保存失败，请重试' : '' })
@@ -173,12 +181,8 @@ export class WritingSession {
       this.notify('目录已在其他页面更新，已刷新最新结构')
       return
     }
-    if (action.type === 'create' || action.type === 'archive') {
-      await this.save()
-      if (this.state.status !== '已保存') return
-    }
-    if (this.saving) await this.saving
-    if (this.state.busy || this.state.authExpired) return
+    await this.save()
+    if (this.state.status !== '已保存' || this.state.busy || this.state.authExpired || this.state.composing) return
     if (scope && !scope.matches(this.state.library)) {
       this.notify('目录结构已更新，请重新确认归档范围')
       return
@@ -188,7 +192,9 @@ export class WritingSession {
     let open: DocId | undefined
     try {
       const { library, source, notice, open: next } = await mutate(action, this.state.library, this.state.source, this.previous)
-      if (source && this.state.source.reviewStatus === 'pending' && notice) {
+      if (source && (this.state.status !== '已保存' || this.state.composing)) {
+        this.markConflict(source)
+      } else if (source && notice) {
         this.update(initial(source, this.state.load + 1))
       } else if (source) this.update({ source })
       this.update({ library })
@@ -212,6 +218,30 @@ export class WritingSession {
     if (view === 'timeline') sessionStorage.setItem('timeline', '1')
     else sessionStorage.removeItem('timeline')
     this.update({ view })
+  }
+
+  async archiveMemo({ docId, revision, kind }: Pick<Snapshot, 'docId' | 'revision' | 'kind'>) {
+    if (kind !== 'memo' || this.state.busy || this.state.view !== 'timeline') return false
+    this.request++
+    this.update({ busy: true, notice: '' })
+    try {
+      const result = await archiveDocument(docId, '"' + revision + '"')
+      if (result.conflict !== undefined) {
+        await this.refreshLibrary()
+        this.notify('版本冲突，随记已在其他页面更新，本次未归档。请核对最新内容。')
+        return false
+      }
+      const { source, library } = this.state
+      if (source.docId === docId) this.update({ source: result.saved })
+      this.update({ library: { ...library, docs: library.docs.filter(item => item.docId !== docId) } })
+      await this.refreshLibrary()
+      return true
+    } catch {
+      if (!this.state.authExpired) this.notify('随记归档失败，请重试')
+      return false
+    } finally {
+      this.update({ busy: false })
+    }
   }
 
   async saveMemo(source: Snapshot | undefined, humanDoc: Manuscript['humanDoc']) {

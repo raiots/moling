@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"moling/internal/store"
@@ -142,7 +143,7 @@ func TestArchiveBoundariesAndReferences(t *testing.T) {
 	}
 	s.request(t, "POST", docs+"/%2e%2e%2fsample/archive", v1, "", 400)
 	s.request(t, "POST", docs+"/missing/archive", v1, "", 404)
-	s.request(t, "POST", docs+"/memo-1/archive", v1, "", 400)
+	s.request(t, "POST", docs+"/memo-1/archive", v1, "", 200)
 	data, _ := s.request(t, "POST", docs, "", `{"kind":"doc","citations":["memo-2","sensor-grid","memo-1"]}`, 201)
 	var d store.Document
 	if err := json.Unmarshal([]byte(data), &d); err != nil {
@@ -155,4 +156,25 @@ func TestArchiveBoundariesAndReferences(t *testing.T) {
 		t.Fatal(data)
 	}
 	s.request(t, "GET", docs, "", "", 200)
+}
+
+func TestMemoArchiveChecksRevisionAndRetainsReferences(t *testing.T) {
+	w := workflow{t, start(t)}
+	m := decodeResponse[store.Document](t, w.send("POST", docs, "", "", fields{"kind": "memo", "markdown": "archiveSearchTest"}, 201))
+	d := decodeResponse[store.Document](t, w.send("POST", docs, "", "", fields{"kind": "doc", "citations": []string{m.DocID}}, 201))
+	_, h := w.request(t, "GET", docs, "", "", 200)
+	path := docs + "/" + m.DocID + "/archive"
+	for _, tag := range []string{v2, h.Get("ETag")} {
+		w.send("POST", path, "", tag, nil, 412)
+	}
+	w.send("POST", path, "", m.ETag(), nil, 200)
+	list, updated := w.request(t, "GET", docs, "", "", 200)
+	if h.Get("ETag") != updated.Get("ETag") || strings.Contains(list, `"docId":"`+m.DocID+`"`) || len(decodeResponse[[]store.SearchHit](t, w.send("GET", "/api/search?q=archiveSearchTest", "", "", nil, 200))) != 0 {
+		t.Fatal(list)
+	}
+	archived := w.doc(m.DocID)
+	if archived.Kind != "memo" || archived.ParentID != nil || archived.ReviewStatus != "archived" || w.doc(d.DocID).Citations[0] != m.DocID {
+		t.Fatal(archived)
+	}
+	w.send("POST", path, "", archived.ETag(), nil, 400)
 }

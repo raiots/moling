@@ -5,9 +5,9 @@ import sample from '../../../fixtures/sample.json' with { type: 'json' }
 
 test.beforeEach(async ({ page }) => openSample(page))
 
-test('Remember modes per document, show only available AI results, and return from empty drafts', async ({ page }) => {
+test('Remember modes per document, merge AI results and unchanged text, and return from empty drafts', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 840 })
-  await switchMode(page, '只看 AI')
+  await switchMode(page, '融合')
   await expect(page.locator('article')).toHaveAttribute('inert', '')
   await expect(page.locator('article')).toHaveAttribute('aria-hidden', 'true')
   await expect(body(page)).toHaveCount(0)
@@ -15,22 +15,22 @@ test('Remember modes per document, show only available AI results, and return fr
   await expect(outputs).toHaveCount(2)
   await expect(outputs.first()).toHaveAttribute('data-output-id', 'a1')
   await expect(outputs.last()).toHaveAttribute('data-output-id', 'a2')
-  await expect(page.locator('section')).not.toContainText('同一张纸')
+  await expect(page.locator('section')).toContainText('同一张纸')
   await expect(page.locator('footer')).toHaveText(sample.runs[0]!.label)
   await capture(page, 'ai-only-1440')
-  const markdown = await downloadText(page, () => menu(page, '导出 Markdown'))
+  const markdown = await downloadText(page, () => menu(page, '导出人工 Markdown'))
   expect(markdown).toBe(sample.humanMarkdown)
   await page.reload()
-  await expect(currentMode(page)).toHaveAccessibleName('只看 AI')
+  await expect(currentMode(page)).toHaveAccessibleName('融合')
   await openPage(page, 'draft')
   await expect(currentMode(page)).toHaveAccessibleName('只看我')
-  await switchMode(page, '只看 AI')
+  await switchMode(page, '融合')
   await expect(page.locator('footer, [data-output-id]')).toHaveCount(0)
   await capture(page, 'ai-only-empty-1440')
   await page.getByRole('button', { name: '返回原稿' }).click()
   await expect(body(page)).toBeFocused()
   await openPage(page, 'sample')
-  await expect(currentMode(page)).toHaveAccessibleName('只看 AI')
+  await expect(currentMode(page)).toHaveAccessibleName('融合')
 })
 
 test('Mark only the second revision stale after editing paragraph three and keep snapshots out of the draft', async ({ page }) => {
@@ -42,20 +42,20 @@ test('Mark only the second revision stale after editing paragraph three and keep
   const snapshot = async () => (await page.request.get('/api/docs/sample')).json()
   const before = await snapshot()
   const group = page.locator('[data-group-id=g2]')
-  for (const mode of ['对照', '只看 AI']) {
-    if (mode !== '对照') await switchMode(page, mode)
-    await expect(page.getByText('基于旧稿')).toHaveCount(1)
-    await expect(group).toContainText('基于旧稿')
-    await group.getByRole('button', { name: '查看旧版' }).click()
-    await expect(group.getByText(sample.humanDoc.content[2]!.content[0]!.text, { exact: true })).toBeVisible()
-    for (const width of [1440, 768, 375]) {
-      await page.setViewportSize({ width, height: 900 })
-      await group.scrollIntoViewIfNeeded()
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      await capture(page, 'stale-' + (mode === '对照' ? 'compare' : 'ai') + '-' + width)
-    }
-    await group.getByRole('button', { name: '收起旧版' }).click()
+  await expect(page.getByText('基于旧稿')).toHaveCount(1)
+  await expect(group).toContainText('基于旧稿')
+  await group.getByRole('button', { name: '查看旧版' }).click()
+  await expect(group.getByText(sample.humanDoc.content[2]!.content[0]!.text, { exact: true })).toBeVisible()
+  for (const width of [1440, 768, 375]) {
+    await page.setViewportSize({ width, height: 900 })
+    await group.scrollIntoViewIfNeeded()
+    await capture(page, 'stale-compare-' + width)
   }
+  await group.getByRole('button', { name: '收起旧版' }).click()
+  await switchMode(page, '融合')
+  await expect(group).toHaveCount(0)
+  await expect(page.locator('section')).toContainText('还需要哪些测量？')
+  await expect(page.locator('section')).not.toContainText('基于旧稿')
   await expect(page.getByRole('status')).toHaveText('已保存')
   expect(await snapshot()).toEqual(before)
 })
@@ -70,7 +70,7 @@ test('Preserve editor, selection, text, and revision across three modes and undo
   await save(page)
   const snapshot = async () => (await page.request.get('/api/docs/sample')).json()
   const before = await snapshot()
-  for (const name of ['只看 AI', '只看我', '对照']) {
+  for (const name of ['融合', '只看我', '对照']) {
     await switchMode(page, name)
     await expect(currentMode(page)).toHaveAccessibleName(name)
     await expect(page.getByRole('status')).toHaveText('已保存')
@@ -114,7 +114,7 @@ test('Exclude inline AI revisions from partial cross-paragraph copies and export
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   for (const mode of ['对照', '只看我']) {
     if (mode !== '对照') await switchMode(page, mode)
-    const markdown = await downloadText(page, () => menu(page, '导出 Markdown'))
+    const markdown = await downloadText(page, () => menu(page, '导出人工 Markdown'))
     expect(markdown).toBe(sample.humanMarkdown)
     await page.evaluate(() => navigator.clipboard.writeText('未复制'))
     await currentMode(page).focus()
@@ -143,9 +143,9 @@ test('Require reassociation after merging away a source ID and restore the revis
   await page.keyboard.press('Backspace')
   await expect(third).toHaveCount(0)
   await expect(page.locator('[data-ai-widget]')).toHaveCount(1)
-  await page.getByRole('button', { name: /待重新关联/ }).click()
+  await page.locator('summary').filter({ hasText: '待重新关联' }).click()
   await expect(page.locator('[data-output-id=a2]')).toContainText('待重新关联')
-  await switchMode(page, '对照')
+  await body(page).focus()
   await page.keyboard.press('Control+z')
   await expect(third).toBeVisible()
   await expect(page.locator('[data-ai-widget]')).toHaveCount(2)

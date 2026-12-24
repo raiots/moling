@@ -100,17 +100,17 @@ async function reviewSample(page: Page) {
   await expect(title(page)).toHaveValue(sample.title)
   await expect(currentMode(page)).toHaveAccessibleName('对照')
   const outputs = sample.runs.flatMap(run => run.groups.flatMap(group => group.outputs.map(item => item.text)))
-  for (const mode of ['只看我', '对照', '只看 AI']) {
+  for (const mode of ['只看我', '对照', '融合']) {
     await switchMode(page, mode)
     await expect(currentMode(page)).toHaveAccessibleName(mode)
-    if (mode === '只看 AI') {
+    if (mode === '融合') {
       await expect(body(page)).toHaveCount(0)
       await expect(page.locator('section [data-output-id]')).toHaveText(outputs)
     } else {
       await expect(body(page)).toBeEditable()
       await expect(page.locator('[data-ai-widget]')).toHaveCount(mode === '对照' ? outputs.length : 0)
     }
-    const markdown = await downloadText(page, () => menu(page, '导出 Markdown'))
+    const markdown = await downloadText(page, () => menu(page, '导出人工 Markdown'))
     expect(markdown).toBe(sample.humanMarkdown)
     for (const text of outputs) expect(markdown).not.toContain(text)
   }
@@ -176,13 +176,15 @@ async function searchAndApprove(page: Page) {
     await expect(hits).toHaveCount(1)
     await expect(hits).toContainText(text)
   }
-  for (const query of [proposal, archivedTitle]) {
-    const result = page.waitForResponse(r => new URL(r.url()).searchParams.get('q') === query)
-    await search.fill(query)
-    expect(await (await result).json()).toEqual([])
-    await expect(page.getByRole('status')).toHaveText('没有找到匹配的内容')
-    await expect(hits).toHaveCount(0)
-  }
+  await search.fill(proposal)
+  await expect(hits).toHaveCount(1)
+  await expect(hits).toContainText('待审文稿')
+  await expect(hits).toContainText(proposal)
+  const result = page.waitForResponse(r => new URL(r.url()).searchParams.get('q') === archivedTitle)
+  await search.fill(archivedTitle)
+  expect(await (await result).json()).toEqual([])
+  await expect(page.getByRole('status')).toHaveText('没有找到匹配的内容')
+  await expect(hits).toHaveCount(0)
   await viewButton(page, '审稿箱').click()
   await expect(row(page, 'ai-inbox-1')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: proposal })).toBeVisible()

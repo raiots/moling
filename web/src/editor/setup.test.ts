@@ -7,7 +7,7 @@ import { modes, type Mode } from '../domain/review'
 import type { Run } from '../domain/document'
 import { paragraphDigestSync } from '../domain/digest'
 import { updateReview } from './reviewPlugin'
-import { extensions } from './setup'
+import { extensions, loadEditor } from './setup'
 
 let editor: Editor
 function switchMode(mode: Mode) {
@@ -127,4 +127,16 @@ test('hides and disables suggestions immediately on collapse and preserves text 
   expect(editor.state.doc).toBe(doc)
   expect(editor.state.selection.eq(selection)).toBe(true)
   expect(undoDepth(editor.state)).toBe(depth)
+})
+
+test('never appends a trailing paragraph to a loaded rich draft while switching views', () => {
+  loadEditor(editor, { type: 'doc', content: [
+    sample.humanDoc.content[0]!, { type: 'blockMath', attrs: { latex: 'x^2' } },
+  ] }, false)
+  const before = editor.getJSON()
+  for (const mode of modes) {
+    switchMode(mode)
+    expect(editor.getJSON()).toEqual(before)
+    expect(undoDepth(editor.state)).toBe(0)
+  }
 })

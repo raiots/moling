@@ -13,6 +13,7 @@ import (
 )
 
 type api struct {
+	version  string
 	store    *store.Store
 	tokens   *auth.Store
 	password auth.Password
@@ -21,12 +22,19 @@ type api struct {
 }
 
 func New(s *store.Store, dist string, tokens *auth.Store, password auth.Password) http.Handler {
-	return newAPI(s, tokens, password).routes(dist)
+	return NewVersioned("dev", s, dist, tokens, password)
+}
+
+func NewVersioned(version string, s *store.Store, dist string, tokens *auth.Store, password auth.Password) http.Handler {
+	a := newAPI(s, tokens, password)
+	a.version = version
+	return a.routes(dist)
 }
 
 func newAPI(s *store.Store, tokens *auth.Store, password auth.Password) *api {
 	return &api{
-		store: s, tokens: tokens, password: password,
+		version: "dev",
+		store:   s, tokens: tokens, password: password,
 		sessions: auth.NewSessions(),
 		events:   &broker{subscribers: make(map[chan Event]struct{})},
 	}
@@ -35,7 +43,7 @@ func newAPI(s *store.Store, tokens *auth.Store, password auth.Password) *api {
 func (a *api) routes(dist string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		send(w, 200, map[string]any{"status": "ok", "mode": "demo-local", "authRequired": a.password.Required()})
+		send(w, 200, map[string]any{"status": "ok", "mode": "demo-local", "buildVersion": a.version, "seedDemo": a.store.SeedDemo(), "authRequired": a.password.Required()})
 	})
 	mux.HandleFunc("GET /api/auth/session", a.session)
 	mux.HandleFunc("GET /api/auth/whoami", a.whoami)
@@ -55,6 +63,7 @@ func (a *api) routes(dist string) http.Handler {
 	mux.HandleFunc("POST /api/changesets/{id}/approve", a.reviewChange)
 	mux.HandleFunc("POST /api/changesets/{id}/dismiss", a.reviewChange)
 	mux.HandleFunc("POST /api/changesets/{id}/revert", a.reviewChange)
+	mux.HandleFunc("GET /api/docs/{id}/merged", a.merged)
 	mux.HandleFunc("GET /api/docs/{id}/paragraphs", a.paragraphs)
 	mux.HandleFunc("PATCH /api/docs/{id}/blocks", a.patch)
 	mux.HandleFunc("POST /api/docs/{id}/runs", a.run)
@@ -132,7 +141,7 @@ func respond(w http.ResponseWriter, d store.Document, err error) {
 	switch {
 	case err == nil:
 		w.Header().Set("ETag", d.ETag())
-		send(w, 200, d)
+		send(w, 200, d.ClientSnapshot())
 	case errors.Is(err, store.ErrConflict):
 		w.Header().Set("ETag", d.ETag())
 		send(w, 412, map[string]string{"error": err.Error(), "revision": d.Revision})

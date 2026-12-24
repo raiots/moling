@@ -57,7 +57,7 @@ func (e invalid) Error() string { return string(e) }
 var digestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 var idPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`)
 
-var booleanFlags = []string{"--json", "--help", "--token-stdin", "--delete", "--dry-run", "--start", "--end"}
+var booleanFlags = []string{"--json", "--help", "--token-stdin", "--delete", "--insert", "--dry-run", "--start", "--end"}
 
 func parse(args []string) (arguments, error) {
 	a := arguments{values: map[string][]string{}}
@@ -189,7 +189,7 @@ func (a arguments) validateFlags(usage string) error {
 	}
 	for key, choices := range map[string][]string{
 		"kind":       {"doc", "memo"},
-		"format":     {"md", "paragraphs", "json"},
+		"format":     {"md", "paragraphs", "merged", "json"},
 		"authorship": {"human", "ai", "mixed"},
 		"status":     {"pending", "history", "all"},
 	} {

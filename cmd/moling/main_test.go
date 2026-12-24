@@ -145,7 +145,15 @@ func TestCLI(t *testing.T) {
 			t.Fatal("wrong permissions", info, err)
 		}
 	}
-	if got := call(0, "", "auth", "status"); got["principalType"] != "agent" || got["profile"] != "lab" || got["scope"] != "write" || got["version"] != "1" {
+	if got := call(0, "", "auth", "status"); got["principalType"] != "agent" || got["profile"] != "lab" || got["scope"] != "write" || got["version"] != "1" || got["serverVersion"] != "dev" {
+		t.Fatal(got)
+	}
+	for _, args := range [][]string{{"auth", "status"}, {"status"}} {
+		if got := invoke(0, "", args...); !strings.Contains(got, "server dev, api v1") {
+			t.Fatal(got)
+		}
+	}
+	if got := call(0, "", "status"); got["serverVersion"] != "dev" || got["version"] != "1" {
 		t.Fatal(got)
 	}
 	call(3, "", "--profile", "missing", "status")
@@ -171,6 +179,15 @@ func TestCLI(t *testing.T) {
 	if !strings.Contains(invoke(0, "", "get", "sample"), "机翼") {
 		t.Fatal("missing markdown")
 	}
+	call(0, "First\r\n \r\nSecond\r\n", "polish", "submit", "draft", "--insert", "--file", "-")
+	call(0, "", "polish", "submit", "draft", "--insert", "--end", "--text", "Third")
+	call(0, `{"groups":[{"action":"insert","text":"Fourth"}]}`, "polish", "submit", "draft", "--insert", "--file", "-")
+	if got := invoke(0, "", "get", "draft", "--format", "merged"); got != "First\n\nSecond\n\nThird\n\nFourth\n" {
+		t.Fatal(got)
+	}
+	if got := call(0, "", "get", "draft", "--format", "paragraphs"); len(got["blocks"].([]any)) != 0 {
+		t.Fatal(got)
+	}
 	memo := call(0, "CLI memo", "memo", "create", "--tag", "lab", "--tag", "notes", "--file", "-")
 	if memo["authorship"] != "ai" {
 		t.Fatal(memo)
@@ -190,6 +207,25 @@ func TestCLI(t *testing.T) {
 		b := d["blocks"].([]any)[0].(object)
 		return d["revision"].(string), b["id"].(string), b["digest"].(string)
 	}
+	if proposal["title"] != "" || proposal["aiTitle"] != "CLI" || proposal["humanMarkdown"] != "" || len(proposal["runs"].([]any)) != 1 {
+		t.Fatal(proposal)
+	}
+	if got := invoke(0, "", "get", id, "--format", "md"); !strings.Contains(got, "--format merged") || strings.Contains(got, "CLI") || strings.Contains(got, "Initial") {
+		t.Fatal(got)
+	}
+	if got := invoke(0, "", "get", id, "--format", "merged"); got != "# CLI\n\nInitial\n" {
+		t.Fatal(got)
+	}
+	call(0, `[{"action":"insert","texts":["Part one","Part two"]}]`, "polish", "submit", id, "--file", "-")
+	if got := call(0, "", "get", id, "--format", "paragraphs"); len(got["blocks"].([]any)) != 0 {
+		t.Fatal(got)
+	}
+	call(4, "", "block", "insert", id, "--end", "--text", "Rejected", "--if-match", "rev-1")
+	call(0, "", "polish", "submit", id, "--insert", "--text", "Last")
+	if got := call(0, "", "get", id, "--format", "merged"); got["mergedMarkdown"] != "# CLI\n\nInitial\n\nPart one\n\nPart two\n\nLast" {
+		t.Fatal(got)
+	}
+	id = "ai-inbox-1"
 	rev, b, d := paragraph(id)
 	replace := []string{"block", "replace", id, "--block", b, "--digest", d, "--text", "Revision", "--if-match", rev}
 	call(0, "", append(replace, "--dry-run")...)
@@ -235,6 +271,11 @@ func TestCLI(t *testing.T) {
 	run := call(0, "", "polish", "submit", "sample", "--file", file, "--label", "Batch", "--run-id", "cli-batch")
 	if run["runId"] != "cli-batch" || len(run["groups"].([]any)) != 2 {
 		t.Fatal(run)
+	}
+	call(0, "", "polish", "submit", "sample", "--insert", "--before", block, "--text", "Before")
+	call(0, "After", "polish", "submit", "sample", "--insert", "--after", block, "--digest", digest, "--file", "-")
+	if got := invoke(0, "", "get", "sample", "--format", "merged"); !strings.Contains(got, "Before\n\nBatch suggestion\n\nAfter") || strings.Contains(got, second["markdown"].(string)) || strings.Contains(got, "Replacement") {
+		t.Fatal(got)
 	}
 	call(2, `{"groups":[],"actor":"human:owner"}`, "polish", "submit", "sample", "--file", "-")
 	call(2, "", "polish", "submit", "sample", "--file", file, "--delete")

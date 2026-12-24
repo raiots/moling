@@ -166,6 +166,7 @@ func (c *ChangeSet) plan(original catalog, now time.Time) ([]Document, error) {
 			if err != nil {
 				return nil, err
 			}
+			d = d.ClientSnapshot()
 			d.ReviewStatus = "approved"
 			d.ParentID = parent
 		} else if archive[op.DocID] {

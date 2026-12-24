@@ -3,6 +3,7 @@ import type { Reading } from '../review/useReading'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import type { WritingSession } from '../data/session'
+import { displayTitle } from '../domain/document'
 import { lineage, pageTitle } from '../domain/tree'
 import { views } from './views'
 import { DirectoryPanel, DirectoryToggle } from './DirectoryPanel'
@@ -26,7 +27,7 @@ function Breadcrumb({ session, state }: Pick<Props, 'session' | 'state'>) {
           <button title={pageTitle(doc)} onClick={() => session.open(doc.docId)}>{pageTitle(doc)}</button>
           <span aria-hidden> / </span>
         </Fragment>)}
-        <span aria-current="page">{draft.title || (source.docId === 'draft' ? '空白稿' : '未命名文稿')}</span>
+        <span aria-current="page">{displayTitle(draft, source) || (source.docId === 'draft' ? '空白稿' : '未命名文稿')}</span>
       </>}
   </nav>
 }
@@ -112,13 +113,15 @@ export function Navigation({ session, state, reading, children }: Props & { chil
         <Breadcrumb session={session} state={state} />
         {editing && <div role="status">{state.authExpired && status !== '已保存' ? '未保存更改' : status === '保存失败'
           ? <button onClick={() => session.save()}>保存失败，重试</button>
-          : pending ? '待确认' : status}</div>}
-        {editing && !memo && !pending && <ModeSwitch reading={reading} />}
-        {editing && !memo && !pending && <Menu.Root modal={false}>
+          : pending && status === '已保存' ? '待确认' : status}</div>}
+        {editing && !memo && <ModeSwitch reading={reading} />}
+        {editing && !memo && <Menu.Root modal={false}>
           <Menu.Trigger aria-label="更多操作" className={styles.more}>⋯</Menu.Trigger>
           <Menu.Portal>
             <Menu.Content className={styles.menu + ' ' + styles.single} align="end" sideOffset={6} collisionPadding={8}>
-              <Menu.Item onSelect={() => download(draft)}>导出 Markdown</Menu.Item>
+              <Menu.Item onSelect={() => download(draft)}>导出人工 Markdown</Menu.Item>
+              {(source.runs.length > 0 || source.authorship === 'ai') &&
+                <Menu.Item onSelect={() => download(draft, source)}>导出融合 Markdown</Menu.Item>}
             </Menu.Content>
           </Menu.Portal>
         </Menu.Root>}

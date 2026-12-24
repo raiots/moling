@@ -111,9 +111,10 @@ func (a *api) session(w http.ResponseWriter, r *http.Request) {
 func (a *api) whoami(w http.ResponseWriter, r *http.Request) {
 	send(w, 200, struct {
 		principal
-		Required bool   `json:"authRequired"`
-		Version  string `json:"version"`
-	}{identity(r), a.password.Required(), "1"})
+		Required      bool   `json:"authRequired"`
+		Version       string `json:"version"`
+		ServerVersion string `json:"serverVersion"`
+	}{identity(r), a.password.Required(), "1", a.version})
 }
 
 func (a *api) login(w http.ResponseWriter, r *http.Request) {

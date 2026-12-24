@@ -75,7 +75,7 @@ const (
 func TestSnapshot(t *testing.T) {
 	s := start(t)
 	data, _ := s.request(t, "GET", "/healthz", "", "", 200)
-	if strings.TrimSpace(data) != `{"authRequired":false,"mode":"demo-local","status":"ok"}` {
+	if strings.TrimSpace(data) != `{"authRequired":false,"buildVersion":"dev","mode":"demo-local","seedDemo":true,"status":"ok"}` {
 		t.Fatal(data)
 	}
 	data, _ = s.request(t, "GET", "/api/docs", "", "", 200)

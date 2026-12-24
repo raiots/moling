@@ -1,3 +1,4 @@
+import { isolateAI } from '../domain/review'
 import type { ChangeSet } from './changesets'
 import { humanFields, type DocId, type Manuscript, type Metadata, type Snapshot, type Summary } from '../domain/document'
 
@@ -5,6 +6,7 @@ type Editable = Partial<Pick<Metadata, 'tags' | 'citations'>>
 type NewDocument = Partial<Manuscript> & Editable & Pick<Metadata, 'kind'> & { parentId?: DocId | null }
 
 const path = '/api/docs'
+const endpoint = (url: string) => new URL(url, location.origin)
 const documentPath = (id: DocId) => path + '/' + encodeURIComponent(id)
 
 export class HttpError extends Error {
@@ -29,7 +31,7 @@ export async function json(response: Response) {
 
 export async function loadLibrary(signal: AbortSignal) {
   const [response, changes] = await Promise.all([
-    fetch(path, { signal }), fetch('/api/changesets?view=summary', { signal }).then(json),
+    fetch(endpoint(path), { signal }), fetch(endpoint('/api/changesets?view=summary'), { signal }).then(json),
   ])
   if (!Array.isArray(changes)) throw new Error('变更单响应异常')
   const docs: Summary[] = await json(response)
@@ -46,12 +48,21 @@ export async function loadDocuments(signal: AbortSignal) {
   return library
 }
 
+export function isolateDraft(source: Snapshot): Snapshot {
+  if (source.kind !== 'doc' || source.authorship !== 'ai' || (!source.title && !source.humanDoc.content?.length)) return source
+  const { humanDoc, runs } = isolateAI(source.humanDoc, [], source.authorship)
+  return {
+    ...source, aiTitle: source.aiTitle || source.title, ...humanFields({ title: '', humanDoc }),
+    runs: [...runs.map(run => ({ ...run, actor: source.createdBy, docId: source.docId, baseRevision: source.revision })), ...source.runs],
+  }
+}
+
 export async function readDocument(id: DocId, signal?: AbortSignal): Promise<Snapshot> {
-  return json(await fetch(documentPath(id), { signal: signal ?? AbortSignal.timeout(15000) }))
+  return isolateDraft(await json(await fetch(endpoint(documentPath(id)), { signal: signal ?? AbortSignal.timeout(15000) })))
 }
 
 export async function submit(url: string, method: 'PUT' | 'POST', fields: object, etag?: string) {
-  return fetch(url, {
+  return fetch(endpoint(url), {
     method,
     headers: { 'Content-Type': 'application/json', ...(etag ? { 'If-Match': etag } : {}) },
     body: JSON.stringify(fields),
@@ -68,11 +79,11 @@ async function change(url: string, method: 'PUT' | 'POST', fields: object, etag:
   const response = await submit(url, method, fields, etag)
   const latest = response.headers.get('ETag')
   if (response.status === 412 && latest) return { conflict: latest } as const
-  return { saved: await json(response) as Snapshot } as const
+  return { saved: isolateDraft(await json(response)) } as const
 }
 
-export function writeDocument(doc: Manuscript & Editable, id: DocId, etag: string) {
-  const fields = { ...humanFields(doc), tags: doc.tags, citations: doc.citations }
+export function writeDocument(doc: Manuscript & Editable, id: DocId, etag: string, previousTitle?: string) {
+  const fields = { ...humanFields(doc), previousTitle, tags: doc.tags, citations: doc.citations }
   return change(documentPath(id) + '/human', 'PUT', fields, etag)
 }
 

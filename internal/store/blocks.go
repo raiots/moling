@@ -179,7 +179,7 @@ func (d Document) patch(ops []BlockOperation) (Human, error) {
 }
 
 func (d Document) AllowsAgentPatch() bool {
-	return d.Authorship == "ai" && d.ReviewStatus == "pending"
+	return d.Authorship == "ai" && d.ReviewStatus == "pending" && len(d.Runs) == 0 && len(d.validatedDoc().Content) > 0
 }
 
 func (s *Store) PatchBlocks(id, etag string, agent bool, ops []BlockOperation, dry bool) (Document, error) {
@@ -198,9 +198,15 @@ func (s *Store) PatchBlocks(id, etag string, agent bool, ops []BlockOperation, d
 	if d.ETag() != etag {
 		return d, ErrConflict
 	}
+	if !agent {
+		d = d.ClientSnapshot()
+	}
 	h, err := d.patch(ops)
 	if err != nil {
 		return d, err
+	}
+	if !agent && d.repeatsDraft(h) {
+		return d, invalid("人工稿中包含原始 AI 初稿，请重新读取文稿")
 	}
 	d.Human = h
 	if err := d.checkUpdateSize(); err != nil {

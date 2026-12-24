@@ -85,6 +85,7 @@ func (s *Store) create(actor string, req CreateRequest, proposal *ProposalReques
 			return Document{}, err
 		}
 	}
+	d = d.ClientSnapshot()
 	return d, s.save(d)
 }
 

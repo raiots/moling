@@ -25,6 +25,9 @@ type inbox struct {
 func (a arguments) discover(c *client.Client) (any, error) {
 	switch a.name {
 	case "get":
+		if a.get("format") == "merged" {
+			return c.ReadMerged(a.arg)
+		}
 		if a.get("format") == "paragraphs" {
 			return c.ReadParagraphs(a.arg)
 		}

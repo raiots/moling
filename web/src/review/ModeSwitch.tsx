@@ -3,7 +3,7 @@ import { modes, type Mode } from '../domain/review'
 import type { Reading } from './useReading'
 import styles from './Review.module.css'
 
-const labels: Record<Mode, string> = { 'human-only': '只看我', compare: '对照', 'ai-only': '只看 AI' }
+const labels: Record<Mode, string> = { 'human-only': '只看我', compare: '对照', 'ai-only': '融合' }
 const icons = {
   'human-only': <>
     <circle cx="12" cy="7.5" r="3.75" />

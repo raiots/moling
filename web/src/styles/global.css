@@ -43,6 +43,10 @@
   --accent: light-dark(#365f50, #abceb9);
   --muted: light-dark(#626760, #b9bdb4);
   --line: light-dark(#dedfd8, #41463e);
+  --diff-add-ink: light-dark(#255341, #c1dfcd);
+  --diff-add-paper: light-dark(#e0ede4, #2a4237);
+  --diff-del-ink: light-dark(#804841, #edc1b7);
+  --diff-del-paper: light-dark(#f4e7e2, #493330);
   --slider: light-dark(var(--paper), #414940);
 }
 

@@ -66,7 +66,7 @@ export function AiReviewView({ docs, changes, onReview, busy, notice, onOpen, on
         }}>
           <h2>{pageTitle(doc)}</h2>
           <div className={styles.meta}>
-            <span>AI 生成</span>
+            <span>{doc.authorship === 'mixed' ? '人机协作' : 'AI 生成'}</span>
             <time dateTime={doc.createdAt}>{timestamp(doc.createdAt)}</time>
           </div>
           {doc.excerpt && <p className={styles.excerpt}>{doc.excerpt}</p>}

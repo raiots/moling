@@ -19,10 +19,13 @@ func TestSearchEndpoint(t *testing.T) {
 		}
 		return strings.TrimSpace(body)
 	}
-	for _, q := range []string{"", " ", "综述", "不存在的搜索结果"} {
+	for _, q := range []string{"", " ", "不存在的搜索结果"} {
 		if response := query(q, 200); response != "[]" {
 			t.Fatal(response)
 		}
+	}
+	if !strings.Contains(query("综述", 200), "ai-inbox-1") {
+		t.Fatal("missing pending proposal")
 	}
 	if msg := query(strings.Repeat("文", 86), 400); !strings.Contains(msg, "256 字节") {
 		t.Fatal(msg)

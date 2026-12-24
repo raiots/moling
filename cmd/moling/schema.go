@@ -33,7 +33,7 @@ func schema(codes map[int]string) object {
 		"booleanFlags":    booleanFlags,
 		"repeatableFlags": object{"--tag": []string{"memo create", "propose"}, "--move": []string{"cr create"}, "--archive": []string{"cr create"}},
 		"output":          object{"success": "JSON value on stdout with --json", "failure": "JSON object on stderr with --json", "errorFields": []string{"error", "exitCode", "status?", "hint?", "revision?", "blockId?", "digest?", "docId?"}},
-		"input":           "Use --file - for stdin. Batch files accept the object or its groups/operations array. Flags override file metadata. For cr create, supply --title unless the JSON object includes title.",
+		"input":           "Use --file - for stdin. polish submit --insert accepts Markdown or text split at blank lines, or a JSON insert batch with its own positions. --format merged --json returns docId, revision and mergedMarkdown. Batch files accept the object or its groups/operations array. Flags override file metadata. For cr create, supply --title unless the JSON object includes title.",
 		"payloads":        payloads(),
 	}
 }
@@ -56,6 +56,7 @@ func payloads() object {
 	text := object{"type": "string", "minLength": 1}
 	stringsList := object{"type": "array", "items": text}
 	digest := object{"type": "string", "pattern": digestPattern.String()}
+	groupID := object{"type": "string", "pattern": idPattern.String()}
 	parent := object{"type": []string{"string", "null"}}
 	create := record(object{
 		"op": object{"const": "create_doc"}, "title": text, "tempId": text, "parentId": parent, "parentTempId": text,
@@ -67,11 +68,16 @@ func payloads() object {
 	oneParent := object{"required": []string{"parentId", "parentTempId"}}
 	create["not"] = object{"anyOf": []object{oneParent, {"required": []string{"markdown", "humanDoc"}}}}
 	move["not"] = oneParent
+	insert := record(object{"action": object{"const": "insert"}, "id": groupID, "text": text, "texts": object{"type": "array", "items": text, "minItems": 1}, "position": object{"enum": []string{"before", "after", "end"}}, "anchorId": text, "expectedDigest": digest, "reason": str}, "action")
+	insert["oneOf"] = []object{{"required": []string{"text"}}, {"required": []string{"texts"}}}
+	insert["if"] = object{"required": []string{"position"}, "properties": object{"position": object{"enum": []string{"before", "after"}}}}
+	insert["then"] = object{"required": []string{"anchorId"}}
+	insert["else"] = object{"not": object{"anyOf": []object{{"required": []string{"anchorId"}}, {"required": []string{"expectedDigest"}}}}}
 	return object{
 		"memo create": text, "propose": text, "block replace": text, "block insert": text,
-		"polish submit": batchSchema(object{"runId": text, "label": str}, "groups", 0,
-			record(object{"id": text, "sourceId": text, "expectedDigest": digest, "action": object{"const": "replace"}, "text": text, "reason": str}, "sourceId", "expectedDigest", "text"),
-			record(object{"id": text, "sourceId": text, "expectedDigest": digest, "action": object{"const": "delete"}, "reason": str}, "sourceId", "expectedDigest", "action")),
+		"polish submit": batchSchema(object{"runId": text, "label": str}, "groups", 0, insert,
+			record(object{"id": groupID, "sourceId": text, "expectedDigest": digest, "action": object{"const": "replace"}, "text": text, "reason": str}, "sourceId", "expectedDigest", "text"),
+			record(object{"id": groupID, "sourceId": text, "expectedDigest": digest, "action": object{"const": "delete"}, "reason": str}, "sourceId", "expectedDigest", "action")),
 		"cr create": batchSchema(object{"title": text, "reason": str}, "operations", maxChangeOps, create, move,
 			record(object{"op": object{"const": "archive"}, "docId": text}, "op", "docId")),
 		"block patch": batchSchema(object{}, "operations", maxBlockOps,

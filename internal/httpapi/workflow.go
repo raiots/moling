@@ -46,11 +46,23 @@ func (a api) propose(w http.ResponseWriter, r *http.Request) {
 	send(w, 201, d)
 }
 
+func (a api) merged(w http.ResponseWriter, r *http.Request) {
+	d, err := a.store.Read(r.PathValue("id"))
+	if err != nil {
+		respond(w, d, err)
+		return
+	}
+	send(w, 200, map[string]string{"docId": d.DocID, "revision": d.Revision, "mergedMarkdown": d.MergedMarkdown()})
+}
+
 func (a api) paragraphs(w http.ResponseWriter, r *http.Request) {
 	d, err := a.store.Read(r.PathValue("id"))
 	if err != nil {
 		respond(w, d, err)
 		return
+	}
+	if identity(r).Type != "agent" || !d.AllowsAgentPatch() {
+		d = d.ClientSnapshot()
 	}
 	w.Header().Set("ETag", d.ETag())
 	send(w, 200, map[string]any{"docId": d.DocID, "revision": d.Revision, "kind": d.Kind, "title": d.Title, "authorship": d.Authorship, "reviewStatus": d.ReviewStatus, "blocks": d.Blocks()})
@@ -64,7 +76,7 @@ func blockError(w http.ResponseWriter, d store.Document, err error) {
 		return
 	}
 	if errors.Is(err, store.ErrForbidden) {
-		fail(w, 403, "仅可修改待审的纯 AI 提案。请通过 POST /api/docs/"+d.DocID+"/runs 提交润色建议")
+		fail(w, 403, "请通过 POST /api/docs/"+d.DocID+"/runs 提交润色建议")
 		return
 	}
 	respond(w, d, err)

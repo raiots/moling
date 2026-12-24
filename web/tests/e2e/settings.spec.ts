@@ -103,7 +103,7 @@ test('Limit the page menu to archive, hide native search clearing, and refocus a
   await viewButton(page, '搜索').click()
   const search = page.getByRole('searchbox')
   await search.fill('反演')
-  await expect(page.getByRole('listitem')).toHaveCount(3)
+  await expect(page.getByRole('listitem')).toHaveCount(4)
   const box = (await search.boundingBox())!
   await search.click({ position: { x: box.width - 10, y: box.height / 2 } })
   await expect(search).toHaveValue('反演')

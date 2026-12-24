@@ -25,7 +25,7 @@ test('Align the draft and AI revision, move the draft gradually during transitio
   expect(group.text[1]).toBe('18px')
   await expect(ai).toHaveCSS('border-left-width', '0px')
   await expect(ai).toHaveCSS('padding-left', '0px')
-  await expect(ai).toHaveCSS('opacity', '0.68')
+  await expect(ai).toHaveCSS('opacity', '1')
   await expect(page.locator('[data-id=p1]')).toHaveCSS('opacity', '1')
   const y = async () => (await page.locator('[data-id=p2]').boundingBox())!.y
   await page.locator('article').evaluate(node => Promise.allSettled(node.getAnimations({ subtree: true }).map(a => a.finished)))
@@ -45,7 +45,7 @@ test('Align the draft and AI revision, move the draft gradually during transitio
   expect(during).toBeGreaterThan(end)
   expect(during).toBeLessThan(start)
   await expect.poll(y).toBe(start)
-  await switchMode(page, '只看 AI')
+  await switchMode(page, '融合')
   await expect(page.locator('section [data-group-id=g1]')).toHaveCSS('opacity', '1')
   await expect(page.locator('section')).toHaveCSS('animation-duration', '0.24s')
   await switchMode(page, '对照')

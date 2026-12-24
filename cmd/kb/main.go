@@ -124,7 +124,11 @@ func main() {
 		log.Fatal(err)
 	}
 	data := env("KB_DATA_DIR", ".kb-data")
-	s, err := store.New(data, env("KB_FIXTURES_DIR", "fixtures"))
+	seed, set := os.LookupEnv("KB_SEED_DEMO")
+	if set && seed != "true" && seed != "false" {
+		log.Fatal("KB_SEED_DEMO must be true or false")
+	}
+	s, err := store.NewWithSeed(data, env("KB_FIXTURES_DIR", "fixtures"), seed != "false")
 	if err != nil {
 		log.Fatal(formatStartupError(err))
 	}
@@ -134,7 +138,7 @@ func main() {
 	}
 	server := http.Server{
 		Addr:              addr,
-		Handler:           httpapi.New(s, env("KB_WEB_DIST_DIR", "web/dist"), tokens, password),
+		Handler:           httpapi.NewVersioned(buildVersion, s, env("KB_WEB_DIST_DIR", "web/dist"), tokens, password),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

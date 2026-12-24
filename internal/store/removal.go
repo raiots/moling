@@ -17,11 +17,12 @@ func (s *Store) ArchiveAs(actor, id, ifMatch string) (Document, error) {
 	if !ok {
 		return Document{}, ErrUnknown
 	}
-	if ifMatch != `"`+docs.version()+`"` && (root.inTree() || ifMatch != root.ETag()) {
+	matchesTree := root.Kind == "doc" && ifMatch == `"`+docs.version()+`"`
+	if !matchesTree && (root.inTree() || ifMatch != root.ETag()) {
 		return root, ErrConflict
 	}
-	if !root.inTree() && root.ReviewStatus != "pending" {
-		return Document{}, invalid("仅可归档目录页面或待确认提案")
+	if root.ReviewStatus == "archived" {
+		return Document{}, invalid("内容已归档")
 	}
 	now := time.Now().UTC()
 	var changes []Document

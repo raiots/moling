@@ -57,7 +57,7 @@ func (d *Document) validateMeta(fields map[string]json.RawMessage) bool {
 	}
 	if d.ParentID != nil && (!idPattern.MatchString(*d.ParentID) || *d.ParentID == d.DocID) ||
 		!d.inTree() && (d.ParentID != nil || d.SortOrder != 0) ||
-		d.Kind == "memo" && d.ReviewStatus != "none" ||
+		d.Kind == "memo" && d.ReviewStatus != "none" && d.ReviewStatus != "archived" ||
 		d.ProposedParentID != nil && !idPattern.MatchString(*d.ProposedParentID) {
 		return false
 	}
@@ -97,6 +97,7 @@ func normalize(id string, tags, refs []string) ([]string, []string, bool) {
 const MaxHumanUpdateBytes = 2 << 20
 
 type humanUpdate struct {
+	PreviousTitle *string `json:"previousTitle,omitempty"`
 	Human
 	Tags      []string `json:"tags"`
 	Citations []string `json:"citations"`

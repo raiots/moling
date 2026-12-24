@@ -1,4 +1,5 @@
-import { editableDoc, type Manuscript, type Snapshot } from '../domain/document'
+import { editableDoc, humanTitle, type Manuscript, type Snapshot } from '../domain/document'
+import { isolateDraft } from './client'
 import type { Library } from './directory'
 import { randomId } from '../domain/id'
 
@@ -19,8 +20,9 @@ export type State = {
   load: number
 }
 
-export function initial(source: Snapshot, load: number): Omit<State, 'library' | 'authExpired' | 'busy' | 'notice' | 'view'> {
+export function initial(snapshot: Snapshot, load: number): Omit<State, 'library' | 'authExpired' | 'busy' | 'notice' | 'view'> {
+  const source = isolateDraft(snapshot)
   const humanDoc = editableDoc(source.humanDoc, randomId())
-  const { title, tags, citations } = source
-  return { source, draft: { title, tags, citations, humanDoc }, status: '已保存', composing: false, error: '', load }
+  const { tags, citations } = source
+  return { source, draft: { title: humanTitle(source), tags, citations, humanDoc }, status: '已保存', composing: false, error: '', load }
 }

@@ -25,6 +25,21 @@ func TestLocalValidation(t *testing.T) {
 	if err := listener.Close(); err != nil {
 		t.Fatal(err)
 	}
+	for _, batch := range []string{
+		`[{"action":"insert","id":"bad.id","text":"x"}]`,
+		`[{"action":"insert","position":"end","anchorId":"","text":"x"}]`,
+		`{"groups":[{"action":"insert","anchorId":"","text":"x"}]}`,
+		`[{"action":"insert","id":"","text":"x"}]`,
+	} {
+		for _, flags := range [][]string{nil, {"--insert"}} {
+			args := append([]string{"polish", "submit", "draft", "--file", "-", "--server", server}, flags...)
+			cmd := exec.CommandContext(t.Context(), binary, args...)
+			cmd.Stdin = strings.NewReader(batch)
+			if out, err := cmd.CombinedOutput(); err == nil || cmd.ProcessState.ExitCode() != 2 {
+				t.Errorf("%v %s: expected local usage error, got %v, %s", args, batch, err, out)
+			}
+		}
+	}
 	for _, args := range [][]string{
 		{"block", "delete", "sample"},
 		{"block", "delete", "sample", "--if-match", "r1"},
@@ -43,6 +58,14 @@ func TestLocalValidation(t *testing.T) {
 		{"propose", "--file", "missing.md"},
 		{"polish", "submit", "sample", "--source", "p1", "--delete"},
 		{"polish", "submit", "sample", "--file", "-", "--delete"},
+		{"polish", "submit", "draft", "--insert", "--server", server},
+		{"polish", "submit", "draft", "--insert", "--end", "--before", "p", "--text", "test", "--server", server},
+		{"polish", "submit", "draft", "--insert", "--after", "p", "--before", "p", "--file", "-", "--server", server},
+		{"polish", "submit", "draft", "--insert", "--text", "test", "--file", "-", "--server", server},
+		{"polish", "submit", "draft", "--insert", "--text", "test", "--digest", "sha256:" + strings.Repeat("a", 64), "--server", server},
+		{"polish", "submit", "draft", "--insert", "--text", "test", "--delete", "--server", server},
+		{"polish", "submit", "draft", "--insert", "--file", "-", "--server", server},
+		{"polish", "submit", "draft", "--after", "p", "--file", "-", "--server", server},
 		{"inbox", "list", "--status", "none", "--server", server},
 		{"cr", "list", "--status", "approved"},
 		{"cr", "create", "--move", "draft:root"},

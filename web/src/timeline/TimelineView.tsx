@@ -82,6 +82,11 @@ export function TimelineView({ session, state }: { session: WritingSession; stat
           <time dateTime={createdAt}>{timestamp(createdAt)}</time>
           {kind === 'doc' && <span>文稿</span>}
           {authorship !== 'human' && <span>{authorship === 'ai' ? 'AI' : '人机协作'}</span>}
+          {kind === 'memo' && <button className={styles.archive} disabled={busy || composer.loading}
+            onClick={async () => {
+              const target = editing && composer.source ? composer.source : doc
+              if (await session.archiveMemo(target) && editing) composer.cancel()
+            }}>归档</button>}
         </div>
         {kind === 'memo' ? <MemoBody key={doc.revision} memo={doc} active={filter.tag} toggle={toggle} />
           : <a className={styles.doc} aria-label={[...parents, pageTitle(doc)].join(' / ')}

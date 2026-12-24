@@ -40,7 +40,7 @@ func (s *Store) Search(query string) ([]SearchHit, error) {
 		return nil, err
 	}
 	for _, d := range docs {
-		if d.ReviewStatus != "none" && d.ReviewStatus != "approved" {
+		if d.ReviewStatus == "archived" {
 			continue
 		}
 		if hit, ok := d.search(terms); ok {
@@ -61,12 +61,8 @@ func (h SearchHit) priority() int {
 }
 
 func (d Document) search(terms []string) (SearchHit, bool) {
-	body := d.HumanMarkdown
-	if d.Title != "" {
-		body = strings.TrimPrefix(body, "# "+escapeText(d.Title))
-	}
-	body = strings.Join(strings.Fields(body), " ")
-	title := strings.ToLower(d.Title)
+	body := d.searchBody()
+	title := strings.ToLower(cmp.Or(d.Title, d.AITitle))
 	text := strings.ToLower(body)
 	tags := strings.ToLower(strings.Join(d.Tags, "\n"))
 	var inTitle, inTags bool
@@ -105,7 +101,7 @@ func (d Document) search(terms []string) (SearchHit, bool) {
 		fields = append(fields, "tag")
 	}
 	return SearchHit{
-		DocID: d.DocID, Title: d.Title, Kind: d.Kind, ParentID: d.ParentID,
+		DocID: d.DocID, Title: cmp.Or(d.Title, d.AITitle), Kind: d.Kind, ParentID: d.ParentID,
 		Tags: d.Tags, Authorship: d.Authorship, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 		Snippet: searchSnippet(body, offset), MatchFields: fields,
 	}, true
@@ -124,4 +120,55 @@ func searchSnippet(body string, offset int) string {
 		snippet += "…"
 	}
 	return snippet
+}
+
+func (d Document) searchBody() string {
+	body := d.HumanMarkdown
+	if d.Title != "" {
+		body = strings.TrimPrefix(body, "# "+escapeText(d.Title))
+	}
+	if len(d.Runs) == 0 {
+		return strings.Join(strings.Fields(body), " ")
+	}
+	var text strings.Builder
+	text.WriteString(body)
+	for _, g := range d.activeGroups() {
+		for _, o := range g.Outputs {
+			text.WriteByte(' ')
+			text.WriteString(o.Text)
+		}
+	}
+	return strings.Join(strings.Fields(text.String()), " ")
+}
+
+func (d Document) activeGroups() []Group {
+	digests := map[string]string{}
+	for _, n := range d.validatedDoc().Content {
+		if n.Type == "paragraph" {
+			digests[n.Attrs["id"].(string)] = n.blockDigest()
+		}
+	}
+	var active []Group
+	seen := map[string]bool{}
+	for _, r := range slices.Backward(d.Runs) {
+		for _, g := range slices.Backward(r.Groups) {
+			if len(g.Sources) == 0 {
+				active = append(active, g)
+				continue
+			}
+			src := g.Sources[0]
+			if digests[src.ID] != src.Digest {
+				continue
+			}
+			if g.Action != "insert" {
+				if seen[src.ID] {
+					continue
+				}
+				seen[src.ID] = true
+			}
+			active = append(active, g)
+		}
+	}
+	slices.Reverse(active)
+	return active
 }

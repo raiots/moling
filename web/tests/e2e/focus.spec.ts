@@ -7,15 +7,15 @@ test.beforeEach(async ({ page }) => openSample(page))
 test('Label all three modes, cycle keyboard focus, and defer selection until composition ends', async ({ page }) => {
   const radios = modeSwitch(page).getByRole('radio')
   await expect(radios).toHaveCount(3)
-  for (const [i, name] of ['只看我', '对照', '只看 AI'].entries()) {
+  for (const [i, name] of ['只看我', '对照', '融合'].entries()) {
     await expect(radios.nth(i)).toHaveAccessibleName(name)
     await expect(radios.nth(i)).toHaveAttribute('title', name)
     await expect(radios.nth(i).locator('svg')).toBeVisible()
   }
   await currentMode(page).focus()
   for (const [key, name] of [
-    ['ArrowLeft', '只看我'], ['ArrowRight', '对照'], ['End', '只看 AI'],
-    ['Home', '只看我'], ['ArrowLeft', '只看 AI'], ['ArrowRight', '只看我'],
+    ['ArrowLeft', '只看我'], ['ArrowRight', '对照'], ['End', '融合'],
+    ['Home', '只看我'], ['ArrowLeft', '融合'], ['ArrowRight', '只看我'],
   ] as const) {
     await page.keyboard.press(key)
     await expect(currentMode(page)).toHaveAccessibleName(name)
@@ -60,7 +60,7 @@ test('Preview dragging in both directions, snap on release, and clamp to track e
   expect(await offset()).toBeCloseTo(0.68, 1)
   await expect(currentMode(page)).toHaveAccessibleName('对照')
   await page.mouse.up()
-  await expect(currentMode(page)).toHaveAccessibleName('只看 AI')
+  await expect(currentMode(page)).toHaveAccessibleName('融合')
   await expect.poll(offset).toBeCloseTo(1)
   await at(1)
   await page.mouse.down()
@@ -92,8 +92,8 @@ test.describe('Touch gestures on the mode switch', () => {
       await client.send('Input.dispatchTouchEvent', { type, touchPoints: [] })
       await expect(currentMode(page)).toHaveAccessibleName(type === 'touchCancel' ? '对照' : '只看我')
     }
-    await modeSwitch(page).getByRole('radio', { name: '只看 AI' }).tap()
-    await expect(currentMode(page)).toHaveAccessibleName('只看 AI')
+    await modeSwitch(page).getByRole('radio', { name: '融合' }).tap()
+    await expect(currentMode(page)).toHaveAccessibleName('融合')
   })
 })
 
@@ -113,7 +113,7 @@ test('Capture modes and themes with the full toolbar visible on phones, tablets,
       await expect(page.locator('[data-ai-widget]')).toHaveCount(0)
       await capture(page, 'writing-1440')
       await capture(page, 'switch-human-light-1440')
-      await switchMode(page, '只看 AI')
+      await switchMode(page, '融合')
       await capture(page, 'switch-ai-light-1440')
       await switchMode(page, '对照')
     }
@@ -142,13 +142,13 @@ test('Preserve the caret paragraph and its viewport offset across long document 
   await third.click({ position: { x: 3, y: 16 } })
   const top = async () => (await third.boundingBox())!.y
   const before = await top()
-  for (const name of ['只看我', '对照', '只看 AI', '对照']) {
+  for (const name of ['只看我', '对照', '融合', '对照']) {
     await switchMode(page, name)
-    if (name !== '只看 AI') await expect.poll(async () => Math.abs(await top() - before)).toBeLessThan(2)
+    if (name !== '融合') await expect.poll(async () => Math.abs(await top() - before)).toBeLessThan(2)
   }
-  for (const name of ['只看我', '对照', '只看 AI', '只看我']) {
+  for (const name of ['只看我', '对照', '融合', '只看我']) {
     await switchMode(page, name)
     await page.locator('main').evaluate(node => Promise.allSettled(node.getAnimations({ subtree: true }).map(a => a.finished)))
-    if (name !== '只看 AI') expect(Math.abs(await top() - before)).toBeLessThan(2)
+    if (name !== '融合') expect(Math.abs(await top() - before)).toBeLessThan(2)
   }
 })

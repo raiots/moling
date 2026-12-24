@@ -22,10 +22,10 @@ func (a arguments) output(v any) error {
 	case string:
 		b.WriteString(x)
 	case session:
-		fmt.Fprintf(&b, "Profile: %s\nConfig: %s\nConnected: %s (version %s)\n", x.Profile, x.ConfigPath, x.Server, x.Version)
+		fmt.Fprintf(&b, "Profile: %s\nConfig: %s\nConnected: %s (server %s, api v%s)\n", x.Profile, x.ConfigPath, x.Server, cmp.Or(x.ServerVersion, "unknown"), x.Version)
 		identity(&b, x.Identity)
 	case overview:
-		fmt.Fprintf(&b, "Health: %s (version %s)\n", x.Health.Status, x.Version)
+		fmt.Fprintf(&b, "Health: %s (server %s, api v%s)\n", x.Health.Status, cmp.Or(x.ServerVersion, "unknown"), x.Version)
 		identity(&b, x.Identity)
 		fmt.Fprintf(&b, "Documents: %d  Memos: %d  Pending proposals: %d  Pending change sets: %d\nCatalog version: %s\n", x.DocCount, x.MemoCount, x.PendingProposals, x.PendingChangeSets, x.CatalogVersion)
 	case []treeRow:
@@ -49,6 +49,9 @@ func (a arguments) output(v any) error {
 			fmt.Fprintf(&b, "Proposal %s [%s] %s\n", d.DocID, d.ReviewStatus, d.Title)
 		}
 		changeList(&b, x.ChangeSets)
+	case client.Merged:
+		_, err := fmt.Fprintln(os.Stdout, strings.TrimSuffix(x.Markdown, "\n"))
+		return err
 	case client.Paragraphs:
 		fmt.Fprintf(&b, "%s %s  %s\n", x.DocID, x.Revision, x.Title)
 		for _, block := range x.Blocks {
@@ -56,7 +59,9 @@ func (a arguments) output(v any) error {
 		}
 	case client.Document:
 		fmt.Fprintf(&b, "docId: %s  revision: %s  authorship: %s  reviewStatus: %s  tags: %s\n", x.DocID, x.Revision, x.Authorship, x.ReviewStatus, strings.Join(x.Tags, ", "))
-		if a.name == "get" || a.has("dry-run") {
+		if a.name == "get" && x.Kind == "doc" && x.Authorship == "ai" {
+			fmt.Fprintln(&b, "No human content yet. Use --format merged to read the AI draft.")
+		} else if a.name == "get" || a.has("dry-run") {
 			fmt.Fprintf(&b, "\n%s", x.HumanMarkdown)
 		}
 	case client.Run:

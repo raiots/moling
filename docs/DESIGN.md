@@ -181,7 +181,7 @@
 | 阅读偏好 | React 渲染前调用 `applyPreferences()`，从本机浏览器读取主题。主题可跟随系统或指定浅色、深色。MCP、身份认证和外部访问令牌尚未启用，M1b 计划接入统一授权。 |
 | 搜索 | 隐藏浏览器自带的清除图标。输入关键词后显示使用主题色的清空按钮，点击或按 Esc 后清空查询并把焦点移回输入框。 |
 
-目录行菜单只调用 `POST /api/docs/{id}/archive`。界面以目录版本提交已生效页面的归档，服务端也接受该页修订号。待确认提案仅接受自身修订号。版本过期返回 412，保留当前稿并刷新目录。文稿 API 不提供硬删除，`DELETE /api/docs/{id}` 返回 405。
+目录行菜单只调用 `POST /api/docs/{id}/archive`。界面以目录版本提交已生效页面的归档，待确认提案还可使用自身修订号。版本过期返回 412，保留当前稿并刷新目录。文稿 API 不提供硬删除，`DELETE /api/docs/{id}` 返回 405。
 
 归档前先保存编辑。服务端将根页面与全部后代标为 `archived`，清空父级和排序，在同一批次中重排剩余兄弟页面，并按根页面向审批日志追加一条归档事件。归档稿退出目录、搜索与时间流，原路径保留快照和引用。批次记录保存操作前的快照与日志偏移，中断后启动时回滚。当前文稿在归档范围内时，按原目录顺序打开下一篇可用文稿，末尾回到前一篇，目录清空时新建空白稿。
 
@@ -200,7 +200,7 @@
 
 运行 `make e2e` 后，`bin/12-delight/` 中的 `book-icons-light-1440.png`、`book-icons-dark-1440.png`、`review-box-1440.png`、`search-unified-1440.png`、`memo-inline-edit-dark-1440.png` 和 `mobile-375.png` 用于本机复核。375 px 下时间提示与两个操作按钮同排，页面无横向溢出。
 
-## 13 三档阅读开关
+## 13 三档阅读开关（历史方案）
 
 试用中，五种模式需要读者同时选择阅读内容和聚焦效果。顶栏改用三档开关，直接选择需要显示的内容。移除聚焦效果、按住 Alt 或 Option 临时对照和触屏浮钮。设置页保留「主题外观」与「MCP 与访问令牌」。
 
@@ -224,7 +224,7 @@
 | --- | --- |
 | 身份与令牌 | 服务端统一签发并哈希落盘长期访问令牌，支持 `principalType: agent \| client`（M1b 设置页默认创建 Agent 令牌，数据结构为后续正常客户端预留）。权限分为 `read`、`propose`、`write`。身份与文档 `authorship` 由服务端按令牌元数据判定，客户端不得自报或覆写。 |
 | 网络监听门控 | 默认监听 `127.0.0.1:8080`（回环免登录，携带 Bearer Token 时按令牌身份执行）。配置非回环 `KB_ADDR` 时强制要求配置管理员口令（`KB_ADMIN_PASSWORD` 或哈希），未认证 API 一律返回 `401`；浏览器经极简登录页获取 `HttpOnly` Cookie 会话，CLI 使用 Bearer Token。 |
-| 人类原稿红线与删除占位符 | `agent` 令牌禁止直接修改或删除任何 `human` 或 `mixed` 文稿的人工正文。对已有文稿的删改建议走不可变润色批次（`runs`），支持 `action: replace \| delete`：人工视图保持不变，对照视图与只看 AI 视图以删除占位符呈现删段建议，排除在人工剪贴板与导出之外。 |
+| 人类原稿红线与删除占位符 | `agent` 令牌禁止直接修改或删除任何 `human` 或 `mixed` 文稿的人工正文。对已有文稿的删改建议走不可变润色批次（`runs`），支持替换、删除和续写。对照视图以删除占位符呈现删段建议，融合视图省略对应段落，人工剪贴板与导出均排除 AI 内容。 |
 | 随记、批量 CR 与一键回滚 | 允许 `agent` 令牌直写 `ai` 随记到时间流。对主目录树的移动、归档与批量重组统一封装为批量变更单（ChangeSet / CR）进入审稿箱，批准前不改动主目录树；移动与归档不改变文稿 `authorship`。批准时原子记录变更前后快照并落审计日志，审稿箱支持整批批准、驳回与已处理批次一键回滚（目标状态已漂移时返回 `412`）。 |
 | 按段落 ID 局部编辑 | 提供段落清单视图（含 `blockId` 与 `digest`）与块级补丁接口 `PATCH /api/docs/{id}/blocks`（`replace_block`、`insert_after`、`insert_before`、`delete_block`），禁止整篇覆盖替换 Markdown；`agent` 令牌仅限对尚未入树的待审纯 AI 提案执行块级修改。 |
 | 实时同步防覆盖 | 服务端提供 SSE 事件流 `GET /api/events`；拆分人工正文修订号与润色批次更新。前端自动刷新目录、审稿箱与随记；当前文稿收到新润色批次时原地热更新 `runs` 不重建编辑器不丢光标不触发 412；本地无修改时自动同步远端正文，本地有未保存修改时即时弹出非阻塞同步提示条并保留 `If-Match` 拦截。 |
@@ -255,7 +255,7 @@
 
 - `POST /api/proposals` 接受 title 和可选 proposedParentId、proposedReason、tags、markdown 或 humanDoc。新提案标为 ai、pending。Agent 通过 `POST /api/docs` 提交 kind 为 memo 的随记，标为 ai、none。两者均返回 201 和文稿快照，广播 doc.created。
 - markdown 只传正文，与 humanDoc 互斥。支持普通段落、一级至三级标题、引用、无序和有序列表、围栏代码、块级与行内公式、粗体、斜体、下划线、行内代码和安全链接。下划线用 `<u>文字</u>`。正文中的单换行转为硬换行，空行分段。服务端校验 Tiptap JSON，按标题和正文派生 humanMarkdown。
-- `PATCH /api/docs/{id}/blocks` 携带段落清单的 ETag 作为 If-Match，请求体为 operations 数组所在的对象。缺少版本返回 428，版本或摘要冲突返回 412。管理员和有写入权限的客户端可以编辑未归档文稿。Agent 只可修改待审的纯 AI 提案。人工修改纯 AI 文稿后，来源更新为 mixed。
+- `PATCH /api/docs/{id}/blocks` 携带段落清单的 ETag 作为 If-Match，请求体为 operations 数组所在的对象。缺少版本返回 428，版本或摘要冲突返回 412。管理员和有写入权限的客户端可以编辑未归档文稿。Agent 只可修改仍以旧版正文保存且没有批次的待审纯 AI 提案。人工修改纯 AI 文稿后，来源更新为 mixed。
 - replace_block 和 delete_block 均需 blockId、expectedDigest。replace_block 还需单个块的 markdown，保留段落 ID。段落与其他块类型间的转换使用插入和删除。insert_before、insert_after 需要 markdown，可含多个块。省略 blockId 时分别插入开头、末尾。操作按数组顺序执行，索引定位符始终指向请求开始时的块。任一操作失败则整批取消。
 - 补丁成功返回 200 和计算后的快照。追加 `?dryRun=1` 仅预览，实际保存才广播 doc.updated。
 
@@ -298,11 +298,11 @@ create_doc 可带 tags、citations 与正文。create_doc 和 move 的目标可�
 | --- | --- |
 | `--help`、`guide`、`schema` | 离线查看命令用法、Agent 工作流和批量文件 JSON Schema |
 | `auth login / status / logout` | 验证并保存令牌、在线核对身份与权限、删除本地配置 |
-| `status`、`tree`、`search`、`get` | 查看目录版本和待审数量、按层级浏览、搜索、读取 Markdown 或段落清单或完整快照 |
+| `status`、`tree`、`search`、`get` | 查看目录版本和待审数量、按层级浏览、搜索、读取原稿、融合 Markdown、段落清单或完整快照 |
 | `memo list / create`、`propose`、`inbox list` | 按创建时间倒序查看随记、发布随记、提交单篇提案、合并查看提案与变更单 |
-| `polish submit` | 按段落 ID 和摘要提交替换或删除建议。删除占位符保留原稿 |
+| `polish submit` | 按段落 ID 和摘要提交替换或删除建议，或用 `--insert` 续写 |
 | `cr list / show / create / dismiss / approve / revert` | 查看、创建和审核变更单。可用 `--if-match` 携带 `status` 的 `catalogVersion` 批准 |
-| `block replace / insert / delete / patch` | 携带 `--if-match` 指定的文稿修订号执行块级操作。Agent 只能修改待审纯 AI 提案 |
+| `block replace / insert / delete / patch` | 携带 `--if-match` 指定的文稿修订号执行块级操作。Agent 只能修改尚未迁移的待审纯 AI 提案 |
 
 `--file -` 从标准输入读取。润色、变更单和块补丁接受第 14 节的请求对象，也可直接传 `groups` 或 `operations` 数组。命令行标题、理由、批次标签和批次 ID 优先于文件中对应字段。`cr create` 与块操作支持 `--dry-run`。树的深度从指定父页面的直接子页算起，首层为 1。审稿箱与变更单列表默认查看待审记录。单篇历史只包含文稿列表中可见的已批准提案，已归档文稿由服务端从列表排除。
 
@@ -326,6 +326,16 @@ Go 集成测试在临时目录启动真实存储和 HTTP 服务，执行编译�
 
 镜像分别构建静态页面和 Go 服务，运行阶段用 distroless 的非特权用户（UID 65532）读取页面与演示样例，写入独立的 `/data` 卷。`kb -healthcheck` 读取 `KB_ADDR` 的端口，在三秒内通过容器回环地址核对 `/healthz` 的 HTTP 状态和 JSON。Compose 默认只向宿主机回环地址映射端口，容器内仍要求管理员登录。更新可选 Watchtower 或宿主机定时脚本。
 
-发布工作流串行执行。检出指定标签并通过 `make release-check` 后，从同一提交生成跨平台压缩包、SHA-256 校验清单和 Linux amd64、arm64 镜像。推送前在 amd64 容器等待健康检查通过，再验证登录和文稿读取。稳定版本发布 `vX.Y.Z` 与 `X.Y.Z`。按 Git 中已有的稳定标签比较版本号，仅系列内最高补丁版本更新 `X.Y`，全局最高稳定版本更新 `latest` 和 GitHub Release 的 Latest 标记。预发布仅保留完整镜像标签。
+发布工作流串行执行。检出指定标签并通过 `make release-check` 后，从同一提交生成跨平台压缩包、SHA-256 校验清单和 Linux amd64、arm64 镜像。推送前在 amd64 容器等待健康检查通过，再验证登录、空列表、创建文稿和按 ID 回读。稳定版本发布 `vX.Y.Z` 与 `X.Y.Z`。按 Git 中已有的稳定标签比较版本号，仅系列内最高补丁版本更新 `X.Y`，全局最高稳定版本更新 `latest` 和 GitHub Release 的 Latest 标记。预发布仅保留完整镜像标签。
 
 `make release-artifacts VERSION=vX.Y.Z` 可在本地生成压缩包，默认输出到 `bin/release`，依赖 GNU tar、GNU touch、gzip、zip 和 sha256sum。归档时间默认取最近一次提交时间，也可通过 `SOURCE_DATE_EPOCH` 指定 Unix 时间戳。构建版本由 `kb -version` 与 `moling version`（别名 `--version`）显示，未注入时为 `dev`。客户端支持 `--json`，服务端 `/api/auth/whoami` 的 `version` 仍为协议版本 `1`。
+
+## 17 人工稿、差异对照与融合稿
+
+「只看我」仅编辑人工稿。「对照」按 Git 差异样式标记增删，保留原稿与只读建议。「融合」保留未改动的块，按段落 ID 和摘要选择最新有效替换或删除，并按提交顺序插入续写。过期或失去关联的建议退出融合稿。人工块补丁先把旧版 AI 正文移入初稿批次，拒绝整份初稿写回。未编辑的 AI 标题单独保存为 `aiTitle`，仅用于展示与融合导出。
+
+`POST /api/docs/{id}/runs` 的续写组使用 `action: "insert"`，提供 `text` 或 `texts`。默认 `position: "end"`，可用于空稿。`before` 和 `after` 需要 `anchorId`，可附 `expectedDigest`。CLI 对应 `polish submit <docId> --insert`，文本按空行拆分。批量 JSON 在组内指定位置。`get <docId> --format merged` 读取 `GET /api/docs/{id}/merged`，默认输出融合 Markdown，带 `--json` 时返回 `docId`、`revision` 和 `mergedMarkdown`。
+
+随记时间流的「归档」通过 `POST /api/docs/{id}/archive` 传递随记自身的修订号。成功后退出编辑并恢复未发布草稿，保留引用与原文件，移出搜索和时间流。412 时保留输入并提示核对最新版本。随记始终为 `memo`，归档不改变目录版本。
+
+本机二进制默认启用 `KB_SEED_DEMO=true`，镜像和 Compose 默认关闭。关闭时跳过七份样例及读取时的自动恢复，已有资料保持原状。`/healthz` 保留 `mode: "demo-local"`，返回 `seedDemo`、`authRequired` 和 `buildVersion`。`/api/auth/whoami` 分别以 `serverVersion` 和 `version` 返回构建版本和协议版本。

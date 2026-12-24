@@ -30,7 +30,7 @@ function SearchItem({ hit, docs, query, onOpenDoc }: SearchViewProps & { hit: Se
   return <li>
     <button type="button" className={styles.hit} onClick={() => onOpenDoc(docId)}>
       <span className={styles.meta}>
-        <span>{labels[kind]}</span>
+        <span>{docs.some(d => d.docId === docId && d.reviewStatus === 'pending') ? '待审文稿' : labels[kind]}</span>
         {path && <span className={styles.path} title={path}>{path}</span>}
         <time dateTime={updatedAt}>{timestamp(updatedAt)}</time>
       </span>

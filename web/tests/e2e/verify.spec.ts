@@ -26,11 +26,11 @@ test('Show only the caret on autofocus and click and show focus indicators for T
   }
 })
 
-test('Show the default title and source in AI-only mode after clearing the sample title', async ({ page }) => {
+test('Show the default title and source in merged mode after clearing the sample title', async ({ page }) => {
   await openSample(page)
   await title(page).fill('')
   await expect(title(page)).toHaveValue('')
-  await switchMode(page, '只看 AI')
+  await switchMode(page, '融合')
   await expect(page.getByRole('heading')).toHaveText('无标题随笔')
   await expect(page.locator('section footer')).toContainText('非实时模型输出')
 })

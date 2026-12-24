@@ -201,14 +201,16 @@ jobs:
             sleep 1
           done
           url="http://$(docker port "$container" 8080/tcp)"
-          curl -fsS "$url/healthz" | jq -e '.status == "ok" and .authRequired'
+          curl -fsS "$url/healthz" | jq -e '.status == "ok" and .authRequired and .seedDemo == false and .buildVersion == env.TAG'
           test "$(docker exec "$container" /app/kb -version)" = "kb $TAG"
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/healthz")" = 200
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/api/docs")" = 401
           curl -fsS "$url/" | grep -q 'id="root"'
           jar="$RUNNER_TEMP/moling-cookies"
           jq -n '{password: env.KB_ADMIN_PASSWORD}' | curl -fsS -c "$jar" --json @- "$url/api/auth/login" | jq -e '.authenticated'
-          curl -fsS -b "$jar" "$url/api/docs" | jq -e 'any(.[]; .docId == "sample")'
+          curl -fsS -b "$jar" "$url/api/docs" | jq -e '. == []'
+          id=$(curl -fsS -b "$jar" --json '{"kind":"doc","title":"Smoke","markdown":"Read back"}' "$url/api/docs" | jq -er '.docId')
+          curl -fsS -b "$jar" "$url/api/docs/$id" | jq -e --arg id "$id" '.docId == $id and .kind == "doc" and .title == "Smoke" and .humanMarkdown == "# Smoke\n\nRead back"'
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io

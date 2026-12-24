@@ -29,7 +29,11 @@ test('Use a CLI agent alongside a dirty browser draft and review and revert its 
   }
   try {
     cli(['auth', 'login', '--server', serverURL, '--token-stdin'], token + '\n')
-    expect(cli(['auth', 'status'])).toMatchObject({ principalType: 'agent', scope: 'write', server: serverURL })
+    expect(cli(['auth', 'status'])).toMatchObject({ principalType: 'agent', scope: 'write', server: serverURL, serverVersion: 'dev', version: '1' })
+    expect(cli(['get', 'draft', '--format', 'paragraphs']).blocks).toEqual([])
+    cli(['polish', 'submit', 'draft', '--insert', '--text', '空白稿续写\n\n第二段'])
+    expect(cli(['get', 'draft', '--format', 'merged']).mergedMarkdown).toBe('空白稿续写\n\n第二段')
+    expect(cli(['get', 'draft', '--format', 'json']).humanMarkdown).toBe('')
     await openPage(page, 'sample')
     const editor = await body(page).elementHandle()
     const second = page.locator('[data-id=p2]')
@@ -43,7 +47,11 @@ test('Use a CLI agent alongside a dirty browser draft and review and revert its 
     const suggest = (index: number) => ['polish', 'submit', 'sample', '--source', blocks[index].id, '--digest', blocks[index].digest]
     cli([...suggest(0), '--text', '根据已知广义力反演载荷。'])
     cli([...suggest(1), '--delete', '--reason', '省略重复推导'])
-    await expect(page.getByText('根据已知广义力反演载荷。')).toBeVisible()
+    await expect.poll(() => page.locator('[data-action=replace]').evaluateAll(items => items.map(item => {
+      const content = item.cloneNode(true) as HTMLElement
+      content.querySelectorAll('del').forEach(node => node.remove())
+      return content.textContent
+    }))).toContain('根据已知广义力反演载荷。')
     await expect(page.locator('[data-id=p2] + [data-ai-widget]')).toContainText(/AI 建议删除此段.*省略重复推导/s)
     await expect(second).toContainText('未保存的推导')
     await expect(page.getByRole('status')).toHaveText('未保存更改')
@@ -51,7 +59,7 @@ test('Use a CLI agent alongside a dirty browser draft and review and revert its 
     await page.screenshot({ path: '../bin/04-verify/cli-live.png', animations: 'disabled' })
     await body(page).dispatchEvent('compositionend')
     await save(page)
-    const exported = await downloadText(page, () => menu(page, '导出 Markdown'))
+    const exported = await downloadText(page, () => menu(page, '导出人工 Markdown'))
     expect(exported).toContain('未保存的推导')
     expect(exported).not.toMatch(/AI 建议删除此段|省略重复推导|根据已知广义力反演载荷/)
     await viewButton(page, '随记').click()

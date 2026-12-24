@@ -70,9 +70,8 @@ export async function mutate(action: DirectoryAction, before: Library, active: S
   const current = library.docs.find(d => d.docId === active.docId)
   if (result.conflict !== undefined) {
     const notice = '目录已在其他页面更新，已刷新最新结构'
-    if (active.reviewStatus !== 'pending') return { library, notice }
-    if (!current) return { ...await replacement(library, before, active, previous), notice }
-    if (current.revision !== active.revision) return { library, notice, source: await readDocument(active.docId) }
+    if (current && current.revision !== active.revision) return { library, notice, source: await readDocument(active.docId) }
+    if (!current && active.reviewStatus === 'pending') return { ...await replacement(library, before, active, previous), notice }
     return { library, notice }
   }
   const saved = result.saved

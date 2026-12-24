@@ -1,4 +1,5 @@
 {
   "entry": ["src/main.tsx"],
+  "ignoreBinaries": ["go"],
   "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "*.{js,ts}"]
 }

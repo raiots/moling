@@ -6,12 +6,15 @@ import (
 )
 
 type Health struct {
+	SeedDemo     bool   `json:"seedDemo"`
+	BuildVersion string `json:"buildVersion"`
 	Status       string `json:"status"`
 	Mode         string `json:"mode"`
 	AuthRequired bool   `json:"authRequired"`
 }
 
 type Identity struct {
+	ServerVersion string `json:"serverVersion"`
 	Actor         string `json:"actor"`
 	PrincipalType string `json:"principalType"`
 	Scope         string `json:"scope"`
@@ -55,10 +58,17 @@ type Summary struct {
 
 type Document struct {
 	Metadata
+	AITitle       string          `json:"aiTitle,omitempty"`
 	SchemaVersion int             `json:"schemaVersion"`
 	HumanDoc      json.RawMessage `json:"humanDoc"`
 	HumanMarkdown string          `json:"humanMarkdown"`
 	Runs          []Run           `json:"runs"`
+}
+
+type Merged struct {
+	DocID    string `json:"docId"`
+	Revision string `json:"revision"`
+	Markdown string `json:"mergedMarkdown"`
 }
 
 type Paragraphs struct {
@@ -105,12 +115,15 @@ type RunRequest struct {
 }
 
 type Suggestion struct {
-	ID             string  `json:"id,omitempty"`
-	SourceID       string  `json:"sourceId"`
-	ExpectedDigest string  `json:"expectedDigest"`
-	Action         string  `json:"action,omitempty"`
-	Text           *string `json:"text,omitempty"`
-	Reason         string  `json:"reason,omitempty"`
+	Position       string   `json:"position,omitempty"`
+	AnchorID       string   `json:"anchorId,omitempty"`
+	Texts          []string `json:"texts,omitempty"`
+	ID             string   `json:"id,omitempty"`
+	SourceID       string   `json:"sourceId,omitempty"`
+	ExpectedDigest string   `json:"expectedDigest,omitempty"`
+	Action         string   `json:"action,omitempty"`
+	Text           *string  `json:"text,omitempty"`
+	Reason         string   `json:"reason,omitempty"`
 }
 
 type Patch struct {

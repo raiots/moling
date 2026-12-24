@@ -63,7 +63,7 @@
 .manuscript .polish {
   user-select: none;
   -webkit-user-select: none;
-  opacity: 0.68;
+  opacity: 1;
   transition: opacity var(--motion-mode) var(--ease-editorial), grid-template-rows var(--fold) var(--ease-editorial),
     margin-bottom var(--fold) var(--ease-editorial), transform var(--fold) var(--ease-editorial);
 }
@@ -89,8 +89,8 @@
 .empty button { margin-left: 4px; color: var(--accent); }
 .note div { font: 16px / var(--leading) var(--reading); }
 .source { margin-top: 3.5em; font-size: 13px; user-select: none; }
-.outputs .polish { margin-bottom: var(--paragraph); }
-.outputs h1 { margin: 0 0 28px; font: var(--weight) var(--title) / 1.5 var(--reading); letter-spacing: 0.02em; }
+.outputs > div { min-height: 0; white-space: pre-wrap; }
+.outputs > h1 { margin: 0 0 28px; font: var(--weight) var(--title) / 1.5 var(--reading); letter-spacing: 0.02em; }
 @keyframes appear {
   from { opacity: 0; transform: translateY(4px); }
 }
@@ -105,5 +105,39 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.manuscript .polish[data-action="delete"] { opacity: 1; }
 .reason { font: 16px / 1.7 var(--reading); }
+
+.polish ins {
+  background: var(--diff-add-paper);
+  color: var(--diff-add-ink);
+  text-decoration: none;
+}
+.polish del {
+  background: var(--diff-del-paper);
+  color: var(--diff-del-ink);
+}
+.deleted { color: var(--muted); }
+.strike {
+  text-decoration-line: line-through;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--diff-del-ink);
+}
+.polish[data-action="insert"] {
+  margin-bottom: var(--paragraph);
+  border-left: 2px solid var(--accent);
+  padding-left: 0.85em;
+}
+.polish[data-action="insert"] .inner > div > :last-child { margin-bottom: 0; }
+.caption {
+  display: block;
+  color: var(--accent);
+  font: 13px / 1.7 var(--controls);
+}
+.hint {
+  color: var(--muted);
+  font: var(--small) / 1.8 var(--controls);
+  margin-bottom: 1em;
+  user-select: none;
+}
+.source summary { cursor: pointer; }
+.source .polish { font: var(--body) / var(--leading) var(--reading); }
